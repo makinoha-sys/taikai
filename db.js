@@ -24,7 +24,7 @@ function makeDb(){
       const [col,id]=path.split("/");
       if(col==="private")return fs.doc(path);
       if(col==="settings")return {set:async d=>{await settings.set(d);await saveMeta()},onSnapshot:(n,f)=>settings.onSnapshot(n,f)};
-      return {set:async d=>{await ensureMeta();await results.set({[id]:d},{merge:true})},delete:()=>results.set({[id]:firebase.firestore.FieldValue.delete()},{merge:true})};
+      return {set:async d=>{if(!window.SCORER)await ensureMeta();await results.set({[id]:d},{merge:true})},delete:()=>results.set({[id]:firebase.firestore.FieldValue.delete()},{merge:true})};
     },
     collection(){return {onSnapshot:(next,fail)=>results.onSnapshot(s=>next({docs:Object.entries(s.data()||{}).map(([id,d])=>({id,data:()=>d}))}),fail)}}
   };

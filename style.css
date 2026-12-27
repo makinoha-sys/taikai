@@ -72,6 +72,7 @@ textarea{font:inherit;color:var(--fg);background:var(--input);border:1px solid v
 .rclist th,.rclist td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;overflow-wrap:anywhere}
 .rcform input,.rcteams input[type=text]{width:100%;min-width:0;box-sizing:border-box}
 
+[hidden]{display:none!important}
 canvas.qr{width:130px;height:130px;display:block}
 body{margin:0}
 body.viewer input[type=number]{border:0;background:none;color:var(--fg);-webkit-text-fill-color:var(--fg);opacity:1;appearance:textfield;font-weight:700}

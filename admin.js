@@ -21,7 +21,9 @@ form.onsubmit=async e=>{
   catch(x){err.textContent=x.code==="auth/too-many-requests"?"何度も間違えたため一時的に入れません。しばらく待ってください。":x.code==="auth/network-request-failed"?"通信できませんでした。":"パスワードが違います。"}
 };
 auth.onAuthStateChanged(async user=>{
-  if(!user||started)return;started=true;
+  if(!user||started)return;
+  if(CONFIG.scorerEmail&&(user.email||"").toLowerCase()===CONFIG.scorerEmail.toLowerCase()){await auth.signOut();return}
+  started=true;
   const fs=firebase.firestore(),el=(t,p={})=>Object.assign(document.createElement(t),p);
   form.hidden=true;const main=document.querySelector("main");main.hidden=false;
   const out=el("button",{id:"logout",textContent:"ログアウト",onclick:async()=>{await auth.signOut();location.reload()}});

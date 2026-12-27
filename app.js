@@ -75,7 +75,7 @@ function setResult(id,patch){
 function setConfig(patch){config={...config,...patch};persist("settings/main",()=>config);refresh()}
 
 function num(id,k,label){
-  const i=$("input",{type:"number",min:"0",inputMode:"numeric",id:id+k});i.setAttribute("aria-label",label);i.disabled=!!window.VIEWER;
+  const i=$("input",{type:"number",min:"0",inputMode:"numeric",id:id+k});i.setAttribute("aria-label",label);i.disabled=!!window.VIEWER&&!window.SCORER;
   i.oninput=()=>setResult(id,{[k]:i.value});
   updaters.push(()=>{if(document.activeElement!==i)i.value=(results[id]||{})[k]??""});
   return i;
@@ -796,7 +796,7 @@ addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(TABS[k])sho
   db.collection("results").onSnapshot(s=>{
     const next={};s.docs.forEach(d=>next[d.id]={...d.data()});
     for(const k in timers)if(k.startsWith("results/"))next[k.slice(8)]=results[k.slice(8)];
-    results=next;status(window.VIEWER?"結果は自動で更新されます":"共有データと同期中");remote();
+    results=next;status(window.SCORER?"点数を入力すると自動で保存されます":window.VIEWER?"結果は自動で更新されます":"共有データと同期中");remote();
   },fail);
   db.doc("settings/main").onSnapshot(s=>{if(!timers["settings/main"])config=s.exists?{...s.data()}:{};remote()},fail);
 })();
