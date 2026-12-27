@@ -80,6 +80,8 @@ body.viewer input::-webkit-inner-spin-button{display:none}
 body.viewer details{display:none}
 #login{max-width:340px;margin:40px auto;padding:0 16px;display:grid;gap:10px}
 #login input{font-size:16px;padding:10px}
+#login .role{display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;padding:14px}
+#login h2{margin:0}
 #logout{float:right}
 .cupbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .cupbar select{max-width:100%}

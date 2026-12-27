@@ -15,14 +15,20 @@ async function seedContacts(fs){
     await fs.doc("private/main").set(JSON.parse(new TextDecoder().decode(plain)));
   }catch(e){alert("担当者と電話番号の一覧を読み込めませんでした。パスワードが手順と違う場合は、初期データを読み込んでください。")}
 }
-form.onsubmit=async e=>{
-  e.preventDefault();err.textContent="";password=document.getElementById("pw").value;
-  try{await auth.signInWithEmailAndPassword(CONFIG.adminEmail,password)}
-  catch(x){err.textContent=x.code==="auth/too-many-requests"?"何度も間違えたため一時的に入れません。しばらく待ってください。":x.code==="auth/network-request-failed"?"通信できませんでした。":"パスワードが違います。"}
-};
+const loginError=x=>x.code==="auth/too-many-requests"?"何度も間違えたため一時的に入れません。しばらく待ってください。":x.code==="auth/network-request-failed"?"通信できませんでした。":"パスワードが違います。";
+/* どちらの欄に入力したかで、使うユーザーを決める */
+function bindLogin(id,input,email,keep){
+  document.getElementById(id).onsubmit=async e=>{
+    e.preventDefault();err.textContent="";const pw=document.getElementById(input).value;if(keep)password=pw;
+    try{await auth.signInWithEmailAndPassword(email,pw)}catch(x){err.textContent=loginError(x)}
+  };
+}
+bindLogin("adminForm","pw",CONFIG.adminEmail,true);
+if(CONFIG.scorerEmail)bindLogin("scoreForm","spw",CONFIG.scorerEmail);
+else document.getElementById("scoreForm").hidden=true;
 auth.onAuthStateChanged(async user=>{
   if(!user||started)return;
-  if(CONFIG.scorerEmail&&(user.email||"").toLowerCase()===CONFIG.scorerEmail.toLowerCase()){await auth.signOut();return}
+  if(CONFIG.scorerEmail&&(user.email||"").toLowerCase()===CONFIG.scorerEmail.toLowerCase()){location.replace("score.html?c="+CUP);return}
   started=true;
   const fs=firebase.firestore(),el=(t,p={})=>Object.assign(document.createElement(t),p);
   form.hidden=true;const main=document.querySelector("main");main.hidden=false;
