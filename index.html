@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大会結果</title><link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="style.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="qrcode.js"></script><script src="config.js"></script><script src="db.js"></script>
+</head>
+<body class="viewer">
+<p id="closed" hidden></p>
+<main hidden>
+<h1 id="title">サッカー大会 結果表</h1>
+<div id="status" role="status">読み込み中…</div>
+<nav id="tabs"></nav>
+<div id="view"></div>
+</main>
+<script src="viewer.js"></script>
+</body></html>
