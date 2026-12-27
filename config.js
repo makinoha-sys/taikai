@@ -8,6 +8,7 @@ const CONFIG={
   },
   // Authentication で作った管理者のメールアドレス（パスワードはここに書かない）
   adminEmail:"k.makinoha37@gmail.com",
+  scorerEmail:"score@example.com",
   // QRコードにするアドレス。空欄なら今開いているサイトのトップ
   viewUrl:"",
   // 同時に管理できる大会の数
