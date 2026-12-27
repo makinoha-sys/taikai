@@ -295,7 +295,7 @@ function outline(){
   const fill=s=>s.replaceAll("{学年}",CATS[info("cat")]).replaceAll("{試合時間}",FORMATS[info("time1")][1]);
   const join=(a,b)=>[info(a),info(b)].filter(Boolean).join(" ／ ");
   const row=(label,...c)=>$("div",{className:"yrow"},$("h3",{textContent:label}),$("div",{},...c));
-  const text=s=>$("div",{className:"pre",textContent:fill(s)});
+  const text=s=>{const p=fill(s).split(/(\s+[／\/]\s+)/);return $("div",{className:"pre"},...(p.length>1?p.map((t,i)=>i%2?t:$("span",{className:"nw",textContent:t})):p))};
   const tbl=$("table",{},...[...G].map(g=>$("tr",{},$("th",{textContent:"グループ"+g}),...teams(g).map(t=>$("td",{textContent:t})))));
   const park=$("div",{className:"pre"},...parkingText().split("\n").flatMap((l,i)=>[i?"\n":"",$("span",{className:l.startsWith("★")?"em":"",textContent:l.replace(/^★/,"")})]));
   const fee=info("fee")===""?"":`各チーム ${Number(info("fee")).toLocaleString("ja-JP")}円　(大会運営上、ご協力お願いします。)`;
