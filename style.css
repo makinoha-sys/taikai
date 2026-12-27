@@ -61,6 +61,16 @@ textarea{font:inherit;color:var(--fg);background:var(--input);border:1px solid v
 .timegrid b{font-size:12px;overflow-wrap:anywhere}
 .timegrid input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line)}
 .timegrid input.manual{border:2px solid var(--fg);font-weight:700}
+.rcform{display:grid;grid-template-columns:auto minmax(0,16em);gap:6px 10px;align-items:center;justify-content:start}
+.rcteams{display:grid;grid-template-columns:minmax(0,14em) minmax(0,20em);gap:6px 10px;align-items:center;justify-content:start;margin:8px 0}
+.rcteams .who{display:flex;gap:6px;align-items:center;overflow-wrap:anywhere}
+.rcteams .warn{display:block}
+.rcteams .warn[hidden]{display:none}
+.rcadd{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.rclist{max-height:360px;overflow:auto;border:1px solid var(--line);margin-top:6px}
+.rclist table{border-collapse:collapse;width:100%}
+.rclist th,.rclist td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;overflow-wrap:anywhere}
+.rcform input,.rcteams input[type=text]{width:100%;min-width:0;box-sizing:border-box}
 
 canvas.qr{width:130px;height:130px;display:block}
 body{margin:0}
