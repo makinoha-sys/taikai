@@ -18,7 +18,7 @@ function saveMeta(){return cupRef().set({name:cupName(),...period(info("date1"),
 function makeDb(){
   const fs=firebase.firestore(),results=fs.doc("cups/"+CUP+"/data/results"),settings=fs.doc("cups/"+CUP+"/data/settings");
   let checked=false;
-  const ensureMeta=async()=>{if(checked)return;checked=true;if((await cupRef().get()).exists)return;if(!(await settings.get()).exists){const c={};for(const k of["contactName","contactPhone"])if(info(k))c[k]=info(k);await settings.set({...config,info:{...config.info,...c}})}await saveMeta()};
+  const ensureMeta=async()=>{if(checked)return;checked=true;if((await cupRef().get()).exists)return;if(!(await settings.get()).exists){const c={};for(const k of["contactName","contactPhone","contact2Name","contact2Phone"])if(info(k))c[k]=info(k);await settings.set({...config,info:{...config.info,...c}})}await saveMeta()};
   return {
     doc(path){
       const [col,id]=path.split("/");
