@@ -37,6 +37,12 @@ table.standings{table-layout:fixed;width:760px;margin:0}
 .standings th,.standings td{padding:5px 4px;height:22px;overflow:hidden}
 .standings .fit{display:block;white-space:nowrap;overflow:hidden;line-height:20px}
 .standings select{width:100%;padding:2px}
+/* 左のチーム名は横に動かしても固定する。固定すると共有の罫線が消えるので、各ますに右と下の線を引く */
+table.standings{border-collapse:separate;border-spacing:0}
+.standings th,.standings td{border-width:0 1px 1px 0}
+.standings tr>:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:1px 0 0 var(--line)}
+.standings tr>:last-child{border-right-width:0}
+.standings tr:last-child>*{border-bottom-width:0}
 .tables{display:grid;grid-template-columns:minmax(0,762px);gap:16px}
 #title{overflow-wrap:anywhere}
 .teams{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;max-width:360px}
