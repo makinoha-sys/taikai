@@ -1006,8 +1006,16 @@ function receiptView(v){
   sealFile.onchange=()=>{const f=sealFile.files[0];if(!f||!teamdbReady)return;
     if(f.size>200000){none.hidden=false;none.textContent="画像が大きすぎます（200KBまで）。";return}
     const r=new FileReader();r.onload=()=>saveTeamdb({seal:r.result});r.readAsDataURL(f)};
-  updaters.push(()=>{img.hidden=!teamdb.seal;if(teamdb.seal&&img.src!==teamdb.seal)img.src=teamdb.seal;none.hidden=!!teamdb.seal});
-  v.append($("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0"},$("b",{textContent:"チーム印"}),img,none,sealFile));
+  /* 印影はふだん画面に出さず、ボタンを押している間の表示にする（画面を開き直すと隠れる） */
+  let showSeal=false;
+  const peek=$("button",{type:"button"});
+  const sealDraw=()=>{const has=!!teamdb.seal;img.hidden=!(has&&showSeal);
+    if(img.hidden)img.removeAttribute("src");else if(img.getAttribute("src")!==teamdb.seal)img.src=teamdb.seal;
+    peek.hidden=!has;peek.textContent=showSeal?"隠す":"確認する";peek.setAttribute("aria-label",showSeal?"チーム印を隠す":"チーム印を確認する");
+    none.hidden=has};
+  peek.onclick=()=>{showSeal=!showSeal;sealDraw()};
+  updaters.push(sealDraw);
+  v.append($("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0"},$("b",{textContent:"チーム印"}),peek,img,none,sealFile));
   v.append(pdfButton(()=>pdfName("領収書"),receiptPdf,"領収書をPDFで保存"),teamOptions("dl-full"));
   const rows=participants().flatMap(({g,i})=>{
     const name=()=>teams(g)[i],check=$("input",{type:"checkbox"}),who=$("span"),warn=$("span",{className:"meta warn",textContent:"一覧にありません"});
