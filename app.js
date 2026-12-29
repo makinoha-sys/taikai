@@ -707,7 +707,8 @@ async function tournamentPage(v){
     T(b.title+"（2日目）",X,22,{a:"left",b:true,s:14});
     g.drawImage(images[side],X+12,30,492,385);
   });
-  const no=(n,x,y,r,f)=>{g.lineWidth=r>9?1.3:.9;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke();g.lineWidth=.8;T(shownNo(n),x,y+.5,{s:f,b:true})};
+  const u=(is12()?516:492)/760;
+  const no=(n,x,y,r,f)=>{g.lineWidth=.85;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke();g.lineWidth=.8;T(shownNo(n),x,y+.5,{s:f,b:true})};
   const schedule=(q,X,top,rh)=>{
     const W=[34,54,242,126,60],slots=daySlots(q),h=slots.length*rh,mid0=top+20+h/2;
     T("会場："+ground(2,q),X,top-10,{a:"left",b:true,w:390});T(info("time2"),X+516,top-10,{a:"right",s:11});
@@ -718,8 +719,8 @@ async function tournamentPage(v){
       const [nx,tx,cx,rx]=frame(p,X,y,W.slice(0,4),rh),mid=y+rh/2;
       if(!n){T(timeOf(2,q,k),tx+27,mid);T("休憩",cx+121,mid,{s:13});y+=rh;return}
       const m=match(n),r=results["T"+n]||{},src=sources(n);
-      no(n,nx+17,mid,rh>30?15:12.5,rh>30?19:16);T(timeOf(2,q,k),tx+27,mid);
-      src.forEach((s,i)=>{if(s.g)return;const x=cx+(i?228:13);no(s.w||s.l,x,mid-5.5,7.5,10.5);T(s.w?"勝":"負",x,mid+8,{s:10})});
+      no(n,nx+17,mid,11*u,14*u);T(timeOf(2,q,k),tx+27,mid);
+      src.forEach((s,i)=>{if(s.g)return;const x=cx+(i?228:13);no(s.w||s.l,x,mid-5.5,6.5,8.5);T(s.w?"勝":"負",x,mid+8,{s:10})});
       m.teams.forEach((t,i)=>{if(t.ok)T(t.name,cx+(i?173:69),mid,{w:82,s:13})});T("VS",cx+121,mid,{s:11});
       box(rx,y,38,rh,"#dde8f2");box(rx+88,y,38,rh,"#dde8f2");line(rx,mid,rx+126,mid,true);
       T(r.h??"",rx+19,mid-6);T("―",rx+63,mid-6);T(r.a??"",rx+107,mid-6);
