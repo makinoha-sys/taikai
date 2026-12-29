@@ -21,7 +21,9 @@ const LEAGUE={
 A:[["A","9:30",0,1],["B","10:00",0,1],["A","10:30",0,2],["B","11:00",0,2],["A","11:30",1,2],["B","12:00",1,2],["C","12:30",0,1],["D","13:00",0,1],["C","13:30",0,2],["D","14:00",0,2],["C","14:30",1,2],["D","15:00",1,2]],
 B:[["A","9:30",2,3],["B","10:00",2,3],["A","10:30",1,3],["B","11:00",1,3],["A","11:30",0,3],["B","12:00",0,3],["C","12:30",2,3],["D","13:00",2,3],["C","13:30",1,3],["D","14:00",1,3],["C","14:30",0,3],["D","15:00",0,3]]};
 /* 丸数字。試合番号は会場ごとに①～㉔ */
-const c=n=>{n=(n-1)%24+1;return n<=20?String.fromCharCode(9311+n):String.fromCharCode(12860+n)};
+/* 12チームは 予選①～⑫のあと、順位戦が A面⑬～⑱・B面⑲～㉔ */
+const shownNo=n=>{n=(n-1)%24+1;return is12()&&n>=7&&n<=12?n+6:n};
+const c=n=>{n=shownNo(n);return n<=20?String.fromCharCode(9311+n):String.fromCharCode(12860+n)};
 /* 24チームの会場2（E・F組）。"-" は休憩 */
 const games=s=>s.split(" ").map(x=>x==="-"?null:[x[0],"",+x[1],+x[2]]);
 const LEAGUE12=[games("A01 B01 A02 B02 A12 B12"),games("C01 D01 C02 D02 C12 D12")];
@@ -36,7 +38,7 @@ const courtMatches=q=>{
 /* 枠 k までの休憩を除いた試合の番号 */
 const gameNo=(list,k)=>list.slice(0,k+1).filter(x=>x!=null).length;
 /* 画面や紙に出す予選の試合番号 */
-const matchNo=(list,q,k)=>(is12()?q*12:0)+gameNo(list,k);
+const matchNo=(list,q,k)=>(is12()?q*6:0)+gameNo(list,k);
 /* 2日目のコート q の試合番号（時間の枠ごと。null は休憩） */
 const daySlots=q=>{
   if(is12())return Array.from({length:6},(_,k)=>q*12+7+k);
@@ -244,39 +246,41 @@ function bracketsOf(v){
 function diagram(b){
   const box=$("div",{className:"scroll bracket"});
   updaters.push(()=>{
-    const svg=S("svg",{viewBox:b.small?"0 0 760 300":"0 0 760 595",role:"img","aria-label":b.title+"の勝ち上がり図"});
+    const svg=S("svg",{viewBox:b.small?"0 0 760 312":"0 0 760 595",role:"img","aria-label":b.title+"の勝ち上がり図"});
     const black=S("g",{}),red=S("g",{}),txt=S("g",{});svg.append(black,red,txt);
     const line=(on,...p)=>(on?red:black).append(S("path",{d:"M"+p.map(q=>q.join(" ")).join("L"),class:on?"on":""}));
     const text=(x,y,t,cls,len)=>{const a={x,y,"text-anchor":"middle"};if(cls)a.class=cls;if(len){a.textLength=len;a.lengthAdjust="spacingAndGlyphs"}txt.append(S("text",a,t))};
     const X=i=>50+93*i;
+    /* 試合番号。丸数字の文字は端末で大きさが違うので、丸と数字を描く */
+    const ring=(x,y,n)=>{txt.append(S("circle",{cx:x,cy:y,r:11,class:"ring"}));text(x,y+5,shownNo(n),"no")};
     /* 1試合分。legs=両側の縦線の出発点、y=横線の高さ、dir=-1は上向き */
     const game=(n,legs,y,dir,arrived,stub)=>{
       const m=match(n),mid=(legs[0].x+legs[1].x)/2,r=results["T"+n]||{},s=m.score;
       legs.forEach((p,i)=>{
         const win=m.win===i,came=arrived?arrived[i]:win;
         line(came,[p.x,p.y],[p.x,y]);line(win,[p.x,y],[mid,y]);
-        if(s)text(p.x+(i?7:-7),y+(dir<0?-6:13),s[i]);
+        if(s)text(p.x+(i?9:-9),y+(dir<0?-6:18),s[i],"sc");
         const pk=i?r.pa:r.ph;
-        if(s&&s[0]===s[1]&&pk!=null&&pk!==""){const x=mid+(i?12:-12);text(x,y+(dir<0?-17:14),i?"K":"P","n");text(x,y+(dir<0?-5:27),pk,"n")}
+        if(s&&s[0]===s[1]&&pk!=null&&pk!==""){const x=mid+(i?13:-13);text(x,y+(dir<0?-20:15),i?"K":"P","pk");text(x,y+(dir<0?-5:30),pk,"pk")}
       });
       if(stub)line(m.win!=null,[mid,y],[mid,y+dir*stub]);
-      text(mid,y+(dir<0?13:-5),c(n),"n");
+      ring(mid,y+(dir<0?13:-13),n);
       return {x:mid,y,m};
     };
     const decided=g=>g.m.win!=null;
     if(b.small){
       /* 4チームの勝ち上がり。上が勝者、下が3位決定戦 */
-      const x4=i=>95+190*i,teamText=(n,k)=>match(n).teams.forEach((t,i)=>{const x=x4(2*k+i),sd=codes(n)[i];text(x,162,seedLabel(sd),"n");if(t.ok)text(x,183,t.name,"",t.name.length>12?176:0)});
-      const up=b.r1.map((n,k)=>game(n,[{x:x4(2*k),y:146},{x:x4(2*k+1),y:146}],112,-1));
-      const fin=game(b.fin,up,84,-1,up.map(decided),24);
+      const x4=i=>95+190*i,teamText=(n,k)=>match(n).teams.forEach((t,i)=>{const x=x4(2*k+i),sd=codes(n)[i];text(x,173,seedLabel(sd),"n");if(t.ok)text(x,192,t.name,"",t.name.length>12?176:0)});
+      const up=b.r1.map((n,k)=>game(n,[{x:x4(2*k),y:156},{x:x4(2*k+1),y:156}],130,-1));
+      const fin=game(b.fin,up,84,-1,up.map(decided),30);
       const drop=b.r1.map((n,k)=>{const m=match(n),xs=[x4(2*k),x4(2*k+1)],mid=(xs[0]+xs[1])/2;
-        xs.forEach((x,i)=>{const lost=m.win!=null&&m.win!==i;line(lost,[x,192],[x,218],[mid,218])});return {x:mid,y:218,m}});
-      game(b.third,drop,256,1,drop.map(decided),22);
+        xs.forEach((x,i)=>{const lost=m.win!=null&&m.win!==i;line(lost,[x,201],[x,226],[mid,226])});return {x:mid,y:226,m}});
+      game(b.third,drop,266,1,drop.map(decided),22);
       b.r1.forEach(teamText);
       const nm=(m,i)=>m.win==null?"":m.teams[i?1-m.win:m.win].name,champ=nm(fin.m,0);
       txt.append(S("rect",{x:fin.x-80,y:4,width:160,height:50,class:"champ"}));
       text(fin.x,20,b.prize,"n");
-      txt.append(S("text",{x:fin.x,y:46,"text-anchor":"middle",class:"big",...(champ.length>6?{textLength:148,lengthAdjust:"spacingAndGlyphs"}:{})},champ));
+      txt.append(S("text",{x:fin.x,y:48,"text-anchor":"middle",class:"big",...(champ.length>6?{textLength:148,lengthAdjust:"spacingAndGlyphs"}:{})},champ));
       if(b.prize==="優勝")[["2位",nm(fin.m,1)],["3位",nm(match(b.third),0)]].forEach(([k,v],i)=>{
         const y=8+22*i;txt.append(S("rect",{x:590,y,width:160,height:22,class:"champ"}));
         text(612,y+15,k,"n");text(690,y+15,v,"",v.length>8?110:0);
@@ -305,12 +309,12 @@ function diagram(b){
         const from=lost!=null?tx:end;
         line(m.win===i,[from,y],[mid,y]);
         if(from!==end)line(false,[end,y],[from,y]);
-        if(s)text(end+(i?7:-7),y+(dir<0?-4:12),s[i]);
+        if(s)text(end+(i?9:-9),y+(dir<0?-5:18),s[i],"sc");
         const pk=i?r.pa:r.ph;
-        if(s&&s[0]===s[1]&&pk!=null&&pk!==""){const x=mid+(i?12:-12);text(x,y+(dir<0?-17:14),i?"K":"P","n");text(x,y+(dir<0?-5:27),pk,"n")}
+        if(s&&s[0]===s[1]&&pk!=null&&pk!==""){const x=mid+(i?13:-13);text(x,y+(dir<0?-20:15),i?"K":"P","pk");text(x,y+(dir<0?-5:30),pk,"pk")}
       });
       line(m.win!=null,[mid,y],[mid,y+dir*23]);
-      text(mid,y+(dir<0?13:-5),c(n),"n");
+      ring(mid,y+(dir<0?13:-13),n);
     };
     side(b.third,up,semi,168,-1);
     side(b.lthird,drop,low,500,1);
@@ -486,7 +490,7 @@ function sheetView(v){
     ...(is12()?[block("順位トーナメント名",[1,2,3].map(r=>field("tour"+r,r+"位のトーナメント名",{value:()=>tourName(r)})))]:[]),
     one?block("時間",field("start1","開始時間",{type:"time"}),field("time1","予選リーグ 試合時間",{options:times}),field("time2","順位戦 試合時間",{options:times}),field("lunch","昼休憩（予選のあと）",{options:["","30分","45分"]})):
     block("時間",field("start1","1日目 開始時間",{type:"time"}),field("time1","1日目 試合時間",{options:times}),field("start2","2日目 開始時間",{type:"time"}),field("time2","2日目 試合時間",{options:times})),
-    block("参加費と問い合わせ先",field("fee","参加費（円）",{type:"number"}),field("feeOrg","参加費の担当（要項には出ません）",{options:orgs}),field("contactOrg","問い合わせ先",{options:orgs}),field("contactName","担当者"),field("contactPhone","電話番号",{type:"tel"}),
+    block("参加費と問い合わせ先",field("fee","参加費（円）",{type:"number"}),field("contactOrg","問い合わせ先",{options:orgs}),field("contactName","担当者"),field("contactPhone","電話番号",{type:"tel"}),
       ...(is24()?[field("contact2Org","問い合わせ先 2",{options:orgs}),field("contact2Name","担当者 2"),field("contact2Phone","電話番号 2",{type:"tel"})]:[])));
   const teamRows=[...G()].flatMap(g=>{
     const inputs=ranksList().map(n=>n-1).map(i=>{const inp=$("input",{type:"text",id:"team"+g+i,maxLength:20});inp.setAttribute("aria-label","グループ"+g+" "+(i+1));inp.setAttribute("list","dl-short");
@@ -678,10 +682,10 @@ function rankPage(){
 }
 /* 画面と同じ勝ち上がり図を、印刷用の色で画像にする */
 function bracketImage(b){
-  const height=b.small?600:1190;
+  const height=b.small?624:1190;
   const from=updaters.length,holder=diagram(b);updaters.splice(from).forEach(f=>f());
   const svg=holder.firstChild;svg.setAttribute("width",1520);svg.setAttribute("height",height);
-  svg.prepend(S("style",{},`text{font:13px "Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;fill:#000}.n{font-size:12px}.big{font-size:28px;font-weight:700}path{fill:none;stroke:#000;stroke-width:1}path.on{stroke:#e00000;stroke-width:3.5;stroke-linecap:square}.champ{fill:none;stroke:#000;stroke-width:1.5}`));
+  svg.prepend(S("style",{},`text{font:13px "Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;fill:#000}.n{font-size:12px}.sc{font-size:18px;font-weight:700}.no{font-size:14px;font-weight:700}.ring{fill:none;stroke:#000;stroke-width:1.3}.pk{font-size:15px;font-weight:700}.big{font-size:28px;font-weight:700}path{fill:none;stroke:#000;stroke-width:1}path.on{stroke:#e00000;stroke-width:3.5;stroke-linecap:square}.champ{fill:none;stroke:#000;stroke-width:1.5}`));
   return new Promise((ok,ng)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=ng;im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(svg))});
 }
 async function tournamentPdf(){
@@ -694,7 +698,7 @@ async function tournamentPage(v){
   const cols=courtsOf(v),at=(i,count)=>count===1?303:30+i*547;
   if(is12()){
     /* 左に勝ち上がり図を3つ、右に2面の日程 */
-    list.forEach((b,i)=>{const y=22+i*250;T(b.title,30,y,{a:"left",b:true,s:14});g.drawImage(images[i],40,y+12,516,204)});
+    list.forEach((b,i)=>{const y=22+i*250;T(b.title,30,y,{a:"left",b:true,s:14});g.drawImage(images[i],40,y+12,516,212)});
   }else list.forEach((b,side)=>{
     const X=at(side,list.length);
     T(b.title+"（2日目）",X,22,{a:"left",b:true,s:14});
@@ -753,7 +757,7 @@ function cardsPdf(day){
       return slots.flatMap((x,k)=>{
         if(!x)return [];
         const m=day===1?x:null;
-        return [{label:`会場${courtName(q)}　第${is12()?(day===1?matchNo(slots,q,k):x):gameNo(slots,k)}試合　${timeOf(day,q,k)}`+(day===2&&!is12()?"　"+c(x):""),teams:m?[teams(m[0])[m[2]],teams(m[0])[m[3]]]:["",""]}];
+        return [{label:`会場${courtName(q)}　第${is12()?(day===1?matchNo(slots,q,k):shownNo(x)):gameNo(slots,k)}試合　${timeOf(day,q,k)}`+(day===2&&!is12()?"　"+c(x):""),teams:m?[teams(m[0])[m[2]],teams(m[0])[m[3]]]:["",""]}];
       });
     });
     while(part.length%9)part.push(null);
@@ -825,10 +829,10 @@ function timeEditor(day){
   const set=(id,v)=>{const t={...config.times};if(v)t[id]=v;else delete t[id];setConfig({times:Object.keys(t).length?t:null})};
   const grids=[...Array(venueCount()).keys()].map(v=>{
     const cols=courtsOf(v),slots=cols.map(q=>day===1?courtMatches(q):daySlots(q));
-    const cells=slots[0].map((first,k)=>[$("span",{textContent:first?`第${is12()?(day===1?0:6)+k+1:gameNo(slots[0],k)}試合`:"休憩"}),...cols.map(q=>{
+    const cells=slots[0].map((first,k)=>[$("span",{textContent:first?(is12()?`第${(day===1?0:12)+k+1}・${(day===1?6:18)+k+1}試合`:`第${gameNo(slots[0],k)}試合`):"休憩"}),...cols.map(q=>{
       if(!first)return $("span");
       const id=matchId(day,q,k),inp=$("input",{type:"time"});
-      inp.setAttribute("aria-label",`会場${courtName(q)} 第${is12()?q*12+(day===1?0:6)+k+1:gameNo(slots[0],k)}試合の開始時間`);inp.onchange=()=>set(id,inp.value);
+      inp.setAttribute("aria-label",`会場${courtName(q)} 第${is12()?(day===1?0:12)+q*6+k+1:gameNo(slots[0],k)}試合の開始時間`);inp.onchange=()=>set(id,inp.value);
       inputs.push([inp,id,q,k]);return inp;
     })]).flat();
     const grid=$("div",{className:"timegrid"},$("span"),...cols.map(q=>$("b",{textContent:ground(day,q)})),...cells);
