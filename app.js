@@ -509,7 +509,9 @@ function dateText(){
   return `${a.y}年${a.m}月${a.d}日(${a.w})`+(b?`、${b.m!==a.m?b.m+"月":""}${b.d}日(${b.w})`:"");
 }
 function outline(){
-  const fill=s=>s.replaceAll("{学年}",CATS[info("cat")]).replaceAll("{試合時間}",FORMATS[info("time1")][1]);
+  /* 12チームは、予選リーグと順位戦で試合時間が違うときは両方を書く */
+  const gameTimes=()=>{const [a,b]=["time1","time2"].map(k=>FORMATS[info(k)][1]);return is12()&&a!==b?"予選リーグは"+a+"、順位戦は"+b:a};
+  const fill=s=>s.replaceAll("{学年}",CATS[info("cat")]).replaceAll("{試合時間}",gameTimes());
   const join=(a,b)=>[info(a),info(b)].filter(Boolean).join(" ／ ");
   const row=(label,...c)=>$("div",{className:"yrow"},$("h3",{textContent:label}),$("div",{},...c));
   const text=s=>{const p=fill(s).split(/(\s+[／\/]\s+)/);return $("div",{className:"pre"},...(p.length>1?p.map((t,i)=>i%2?t:$("span",{className:"nw",textContent:t})):p))};
@@ -698,6 +700,7 @@ async function tournamentPage(v){
   const cols=courtsOf(v),at=(i,count)=>count===1?303:30+i*547;
   if(is12()){
     /* 左に勝ち上がり図を3つ、右に2面の日程 */
+    T("試合時間　"+info("time2"),546,22,{a:"right",s:12});
     list.forEach((b,i)=>{const y=22+i*250;T(b.title,30,y,{a:"left",b:true,s:14});g.drawImage(images[i],40,y+12,516,212)});
   }else list.forEach((b,side)=>{
     const X=at(side,list.length);
@@ -1067,6 +1070,7 @@ function views(){
     if(is24())v.append($("h2",{textContent:"順位ごとの順位（2日目の組み合わせ）"}),$("div",{className:"tables"},...[1,2,3,4].map(crossTable)));
   }else if(tab==="tournament"){
     v.append(pdfButton("トーナメント.pdf",tournamentPdf));
+    if(is12())v.append($("div",{className:"meta",textContent:"試合時間　"+info("time2")}));
     if(!window.VIEWER)v.append(timeEditor(2),drawEditor());
     for(let i=0;i<venueCount();i++){
       for(const br of bracketsOf(i))v.append($("h2",{textContent:br.title+(multi()?"（会場"+(i+1)+"）":"")}),diagram(br));
