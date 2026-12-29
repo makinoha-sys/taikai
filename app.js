@@ -510,7 +510,7 @@ function dateText(){
 }
 function outline(){
   /* 12チームは、予選リーグと順位戦で試合時間が違うときは両方を書く */
-  const gameTimes=()=>{const [a,b]=["time1","time2"].map(k=>FORMATS[info(k)][1]);return is12()&&a!==b?"予選リーグは"+a+"、順位戦は"+b:a};
+  const gameTimes=()=>{const [a,b]=["time1","time2"].map(k=>FORMATS[info(k)][1]);return is12()&&a!==b?"予選リーグは"+a+"、\n順位戦は"+b:a};
   const fill=s=>s.replaceAll("{学年}",CATS[info("cat")]).replaceAll("{試合時間}",gameTimes());
   const join=(a,b)=>[info(a),info(b)].filter(Boolean).join(" ／ ");
   const row=(label,...c)=>$("div",{className:"yrow"},$("h3",{textContent:label}),$("div",{},...c));
