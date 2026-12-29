@@ -7,6 +7,8 @@ window.VIEWER=true;
   let meta;
   try{meta=(await cupRef().get()).data()}catch(e){say("通信できませんでした。電波の良い場所で開き直してください。");return}
   if(!meta){say("この大会はまだ公開されていません。");return}
+  if(!meta.key||KEY!==meta.key){say("このアドレスでは開けません。大会要項のQRコードから開いてください。");return}
+  useKey(meta.key);
   const open=meta.openAt.toDate(),close=meta.closeAt.toDate();
   const jp=d=>d.toLocaleDateString("ja-JP",{timeZone:"Asia/Tokyo",month:"long",day:"numeric",weekday:"short"});
   const closed=()=>say(meta.name+"　閲覧できる期間は "+jp(open)+" から "+jp(new Date(close-1))+" までです。");

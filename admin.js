@@ -33,7 +33,18 @@ auth.onAuthStateChanged(async user=>{
   const fs=firebase.firestore(),el=(t,p={})=>Object.assign(document.createElement(t),p);
   form.hidden=true;const main=document.querySelector("main");main.hidden=false;
   const out=el("button",{id:"logout",textContent:"ログアウト",onclick:async()=>{await auth.signOut();location.reload()}});
-  const names={};(await fs.collection("cups").get()).docs.forEach(d=>names[d.id]=d.data().name);
+  const names={},cups=(await fs.collection("cups").get()).docs;cups.forEach(d=>names[d.id]=d.data().name);
+  /* 合言葉は管理者だけが読める場所にも控える（まだ保存していない大会のQRコードが変わらないように） */
+  const linkDoc=fs.doc("private/links");
+  try{
+    const links=(await linkDoc.get()).data()||{};
+    for(const d of cups){
+      if(d.data().key){if(d.id===CUP)useKey(d.data().key);continue}
+      const k=links[d.id]||newKey();await linkDoc.set({[d.id]:k},{merge:true});await fs.doc("cups/"+d.id).set({key:k},{merge:true});
+      if(d.id===CUP)useKey(k);
+    }
+    if(!cupKey){const k=links[CUP]||newKey();if(!links[CUP])await linkDoc.set({[CUP]:k},{merge:true});useKey(k)}
+  }catch(e){alert("閲覧ページのアドレスを用意できませんでした。通信状態と firestore.rules のUIDを確認してください。")}
   const slots=Array.from({length:CONFIG.cupCount},(_,i)=>String(i+1));
   const option=id=>el("option",{value:id,textContent:"大会"+id+"："+(names[id]||"（未使用）")});
   const pick=el("select",{id:"cup"});pick.append(...slots.map(option));pick.value=CUP;
@@ -48,6 +59,12 @@ auth.onAuthStateChanged(async user=>{
   };
   bar.append(copy);
   const view=el("a",{href:window.VIEW_URL,target:"_blank",textContent:"この大会の閲覧ページ"});bar.append(view);
+  const renew=el("button",{id:"renew",textContent:"閲覧アドレスを作り直す",onclick:async()=>{
+    if(!confirm("この大会の閲覧アドレスとQRコードを新しくします。配布済みのQRコードは使えなくなります。よろしいですか？"))return;
+    const k=newKey();await linkDoc.set({[CUP]:k},{merge:true});
+    if((await cupRef().get()).exists)await cupRef().set({key:k},{merge:true});
+    location.reload();
+  }});bar.append(renew);
   main.prepend(out,bar);
   await seedContacts(fs);password="";
   window.APPDB=makeDb();loadApp();

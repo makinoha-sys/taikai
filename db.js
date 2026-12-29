@@ -1,8 +1,10 @@
 /* Firebaseとの接続。大会ごとに cups/番号 の下へ保存する */
-const CUP=new URLSearchParams(location.search).get("c");
+const QUERY=new URLSearchParams(location.search),CUP=QUERY.get("c"),KEY=QUERY.get("k");
+/* 閲覧ページのアドレスには、番号を変えただけでは開けないように大会ごとの合言葉(k)を付ける */
+let cupKey="";
+function useKey(k){cupKey=k||"";window.VIEW_URL=k?(CONFIG.viewUrl||new URL("./",location.href).href)+"?c="+CUP+"&k="+k:""}
+function newKey(){const a="abcdefghjkmnpqrstuvwxyz23456789";return Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>a[x%a.length]).join("")}
 function startFirebase(){
-  const base=CONFIG.viewUrl||new URL("./",location.href).href;
-  window.VIEW_URL=base+"?c="+CUP;
   if(CONFIG.firebase.apiKey.startsWith("ここに")){document.body.textContent="config.js に Firebase の設定を貼り付けてください。";throw new Error("config")}
   firebase.initializeApp(CONFIG.firebase);
 }
@@ -14,7 +16,10 @@ function period(date1,date2){
 }
 const cupRef=()=>firebase.firestore().doc("cups/"+CUP);
 /* 大会名と閲覧期間を書き出す（管理ページだけが実行する） */
-function saveMeta(){return cupRef().set({name:cupName(),...period(info("date1"),info("date2"))})}
+async function saveMeta(){
+  const old=(await cupRef().get()).data();if(old&&old.key&&old.key!==cupKey)useKey(old.key);
+  await cupRef().set({name:cupName(),...period(info("date1"),info("date2")),...(cupKey?{key:cupKey}:{})});
+}
 function makeDb(){
   const fs=firebase.firestore(),results=fs.doc("cups/"+CUP+"/data/results"),settings=fs.doc("cups/"+CUP+"/data/settings");
   let checked=false;

@@ -17,5 +17,6 @@ auth.onAuthStateChanged(async user=>{
   pick.onchange=()=>location.href="score.html?c="+pick.value;
   const bar=el("div",{className:"cupbar"});bar.append(el("label",{htmlFor:"cup",textContent:"入力する大会"}),pick);
   main.prepend(out,bar);
+  useKey((await cupRef().get()).data()?.key);
   window.VIEWER=true;window.SCORER=true;window.APPDB=makeDb();loadApp();
 });
