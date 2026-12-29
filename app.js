@@ -336,7 +336,7 @@ function diagram(b){
 }
 /* ===== 入力シートと大会要項 ===== */
 const CATS={"Ｕ－７":"１","Ｕ－８":"２","Ｕ－９":"３","Ｕ－１０":"４","Ｕ－１１":"５","Ｕ－１２":"６"};
-const FORMATS={"20分1本":[25,"２０分 １本"],"12分-3分-12分":[30,"前半１２分―ハーフタイム３分―後半１２分"],"15分-3分-15分":[35,"前半１５分―ハーフタイム３分―後半１５分"],"20分-5分-20分":[50,"前半２０分―ハーフタイム５分―後半２０分"]};
+const FORMATS={"15分1本":[20,"１５分 １本"],"20分1本":[25,"２０分 １本"],"12分-3分-12分":[30,"前半１２分―ハーフタイム３分―後半１２分"],"15分-3分-15分":[35,"前半１５分―ハーフタイム３分―後半１５分"],"20分-5分-20分":[50,"前半２０分―ハーフタイム５分―後半２０分"]};
 const GENERAL_PARK="駐車スペース等の注意事項は別紙案内図をご確認ください。\n★周辺道路への駐車はご遠慮ください。【厳守の事】";
 const limit=n=>(n?`台数制限は、各チーム${n}台でお願いします。`:"台数制限はありません。")+"\n";
 const VENUES=[
@@ -548,7 +548,7 @@ const YCSS=`.youkou{--fg:#000;background:#fff;color:#000;max-width:760px;padding
 .youkou table{border-collapse:collapse;width:100%;font-size:12px}.youkou th,.youkou td{border:1px solid #888;padding:3px 6px;text-align:center;white-space:normal;color:#000}`;
 /* 大会要項をA4のPDFにする。紙面をcanvasに描き、画像としてPDFに収める */
 function drawPdf(root){
-  const W=794,PH=1123,M=38,CW=W-M*2,H=PH-M*2,LH=multi()?16.6:18.2,LW=104,TX=M+LW+10,TW=W-M-TX;
+  const W=794,PH=1123,M=38,CW=W-M*2,H=PH-M*2,LH=fmt()===16?18.2:16.6,LW=104,TX=M+LW+10,TW=W-M-TX;
   const font=(px,b)=>`${b?"bold ":""}${px}px "Hiragino Sans","Noto Sans JP",Meiryo,sans-serif`;
   const probe=document.createElement("canvas").getContext("2d");probe.font=font(13);
   const wrap=(s,w)=>s.split("\n").flatMap(line=>{const out=[];let cur="";for(const ch of line){if(cur&&probe.measureText(cur+ch).width>w&&!"、。）)」】．，".includes(ch)){out.push(cur);cur=ch}else cur+=ch}out.push(cur);return out});
@@ -572,8 +572,8 @@ function drawPdf(root){
   }
   const total=blocks.reduce((n,b)=>n+b.h,0);
   let pages=[blocks];
-  /* 32チームは行が多いので、少し小さくしてでも1ページに収める */
-  if(total>H/(multi()?.8:.9)){
+  /* 行が多いときは、少し小さくしてでも1ページに収める。12チームはできるだけ1ページにする */
+  if(total>H/(is12()?.72:multi()?.8:.9)){
     let y=0,cut=1,best=Infinity;blocks.forEach((b,i)=>{if(i&&Math.abs(y-total/2)<best){best=Math.abs(y-total/2);cut=i}y+=b.h});
     pages=[blocks.slice(0,cut),blocks.slice(cut)];
   }

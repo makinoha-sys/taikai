@@ -27,7 +27,10 @@ bindLogin("adminForm","pw",CONFIG.adminEmail,true);
 if(CONFIG.scorerEmail)bindLogin("scoreForm","spw",CONFIG.scorerEmail);
 else document.getElementById("scoreForm").hidden=true;
 auth.onAuthStateChanged(async user=>{
-  if(!user||started)return;
+  /* ログイン済みなら（大会の切り替えなど）、ログイン画面は出さない */
+  const wait=document.getElementById("loading");if(wait)wait.hidden=true;
+  if(!user){form.hidden=false;return}
+  if(started)return;
   if(CONFIG.scorerEmail&&(user.email||"").toLowerCase()===CONFIG.scorerEmail.toLowerCase()){location.replace("score.html?c="+CUP);return}
   started=true;
   const fs=firebase.firestore(),el=(t,p={})=>Object.assign(document.createElement(t),p);
