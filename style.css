@@ -62,7 +62,7 @@ textarea{font:inherit;color:var(--fg);background:var(--input);border:1px solid v
 .news{background:#fff3b0;color:#1a1a1a;border:3px solid #d60000;border-radius:8px;margin:0 0 12px;overflow:hidden;max-width:860px}
 .newshead{background:#d60000;color:#fff;font-weight:700;font-size:16px;padding:6px 12px}
 .newsbody{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px;font-weight:700;line-height:1.6;padding:10px 12px 2px}
-.newswhen{font-size:12px;padding:0 12px 8px;text-align:right}
+.newswhen{font-size:12px;padding:0 12px 8px;text-align:right}.newsonly{font-size:13px;background:#fff;padding:6px 12px;border-top:1px dashed #d60000}
 .newsedit{font-size:14px;margin:0 0 12px;max-width:860px}.newsedit textarea{width:100%;box-sizing:border-box;margin:6px 0;font-size:16px}
 .newsbtns{display:flex;gap:8px;flex-wrap:wrap}
 .listrow{display:flex;gap:8px;align-items:center;max-width:760px;margin:4px 0}.listrow span{flex:1;min-width:0;overflow-wrap:anywhere}.more h3{font-size:14px;margin:16px 0 4px}.listrow.gone span{color:var(--sub);text-decoration:line-through}.more{font-size:14px;margin-top:20px}.more .form{margin:8px 0}
