@@ -59,6 +59,12 @@ table.standings{border-collapse:separate;border-spacing:0}
 .form input[type=number]{text-align:left;font-size:inherit}
 textarea{font:inherit;color:var(--fg);background:var(--input);border:1px solid var(--line);border-radius:5px;padding:5px}
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.form .four input{font-size:12px;padding:6px 4px}
+.news{background:#fff3b0;color:#1a1a1a;border:3px solid #d60000;border-radius:8px;margin:0 0 12px;overflow:hidden;max-width:860px}
+.newshead{background:#d60000;color:#fff;font-weight:700;font-size:16px;padding:6px 12px}
+.newsbody{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px;font-weight:700;line-height:1.6;padding:10px 12px 2px}
+.newswhen{font-size:12px;padding:0 12px 8px;text-align:right}
+.newsedit{font-size:14px;margin:0 0 12px;max-width:860px}.newsedit textarea{width:100%;box-sizing:border-box;margin:6px 0;font-size:16px}
+.newsbtns{display:flex;gap:8px;flex-wrap:wrap}
 .listrow{display:flex;gap:8px;align-items:center;max-width:760px;margin:4px 0}.listrow span{flex:1;min-width:0;overflow-wrap:anywhere}.more h3{font-size:14px;margin:16px 0 4px}.listrow.gone span{color:var(--sub);text-decoration:line-through}.more{font-size:14px;margin-top:20px}.more .form{margin:8px 0}
 /* スマホ：見出しの下に内容を置く（画面表示だけ。PDFは変わらない） */
 @media (max-width:600px){

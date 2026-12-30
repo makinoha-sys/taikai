@@ -1158,6 +1158,30 @@ function restRow(day,q,k){
   updaters.push(()=>{el.textContent=timeOf(day,q,k)+"　休憩"});
   return el;
 }
+/* 当日のお知らせ。予選リーグとトーナメントの一番上に出す。書けるのは管理者だけ */
+let newsDraft=null,newsOpen=false;
+function newsBox(){
+  const body=$("div",{className:"newsbody"}),when=$("div",{className:"newswhen"});
+  const banner=$("div",{className:"news",hidden:true},$("div",{className:"newshead",textContent:"大会からのお知らせ"}),body,when);
+  banner.setAttribute("role","alert");
+  updaters.push(()=>{const n=config.news;banner.hidden=!n?.text;if(banner.hidden)return;
+    if(body.textContent!==n.text)body.textContent=n.text;
+    const d=new Date(n.at);when.textContent=`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")} 更新`});
+  if(window.VIEWER)return $("div",{},banner);
+  const area=$("textarea",{id:"newsText",rows:3,maxLength:500,placeholder:"例）雨のため、第3試合から開始を30分遅らせます。"});
+  area.setAttribute("aria-label","お知らせの文章");
+  const note=$("div",{className:"note"});
+  area.oninput=()=>{newsDraft=area.value;note.textContent=""};
+  const post=$("button",{type:"button",id:"newsPost",textContent:"閲覧ページに出す"}),off=$("button",{type:"button",id:"newsOff",textContent:"お知らせを消す"});
+  post.onclick=()=>{const text=area.value.trim();if(!text){note.textContent="お知らせの文章を入力してください。";return}
+    newsDraft=null;setConfig({news:{text,at:Date.now()}});note.textContent="お知らせを出しました。予選リーグとトーナメントの両方に表示されます。"};
+  off.onclick=()=>{newsDraft=null;area.value="";setConfig({news:null});note.textContent="お知らせを消しました。"};
+  updaters.push(()=>{off.hidden=!config.news?.text;if(newsDraft==null&&document.activeElement!==area)area.value=config.news?.text||""});
+  if(newsDraft!=null)area.value=newsDraft;
+  const d=$("details",{className:"newsedit",id:"newsEdit",open:newsOpen},$("summary",{textContent:"当日のお知らせを書く・直す"}),area,$("div",{className:"newsbtns"},post,off),note);
+  d.addEventListener("toggle",()=>{newsOpen=d.open});
+  return $("div",{},banner,d);
+}
 function views(){
   for(const t of document.getElementById("tabs").children){
     if(t.dataset.k==="league")t.textContent=is12()?"予選リーグ":TABS.league;
@@ -1171,6 +1195,7 @@ function views(){
     const make=v.querySelectorAll(".format");make.forEach((b,i)=>b.onclick=()=>{tab="settings";for(const t of document.getElementById("tabs").children)t.setAttribute("aria-selected",t.dataset.k===tab);history.replaceState(null,"","#settings");setFormat(FORMAT_LIST[i][0])});
     refresh();return;
   }
+  if(tab==="league"||tab==="tournament")v.append(newsBox());
   if(!window.VIEWER)v.append(bulkButtons());
   if(tab==="league"){
     v.append(pdfButton("予選リーグ.pdf",leaguePdf));
@@ -1203,7 +1228,7 @@ function views(){
     clr.onclick=()=>{yes.hidden=!yes.hidden};
     yes.onclick=async()=>{yes.hidden=true;try{for(const k in timers){clearTimeout(timers[k]);delete timers[k]}
       if(db){await Promise.all(Object.values(chains));for(const id of Object.keys(results))await db.doc("results/"+id).delete()}
-      results={};setConfig({order:{},draw:null,times:null,receipt:null});status("試合結果を消しました")}catch(e){status("消せませんでした。編集権限と通信状態を確認してください。")}};
+      results={};newsDraft=null;setConfig({order:{},draw:null,times:null,receipt:null,news:null});status("試合結果を消しました")}catch(e){status("消せませんでした。編集権限と通信状態を確認してください。")}};
     v.append($("h2",{textContent:"次の大会の準備"}),$("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},clr,yes));
   }
   refresh();

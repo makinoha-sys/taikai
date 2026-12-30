@@ -58,7 +58,7 @@ auth.onAuthStateChanged(async user=>{
   copy.onchange=async()=>{
     if(!copy.value||!confirm("この大会の入力シートを上書きします（点数はコピーしません）。よろしいですか？")){copy.value="";return}
     const d=(await fs.doc("cups/"+copy.value+"/data/settings").get()).data()||{};
-    delete d.order;delete d.draw;delete d.times;delete d.receipt;config=d;await window.APPDB.doc("settings/main").set(d);location.reload();
+    delete d.order;delete d.draw;delete d.times;delete d.receipt;delete d.news;config=d;await window.APPDB.doc("settings/main").set(d);location.reload();
   };
   bar.append(copy);
   const view=el("a",{href:window.VIEW_URL,target:"_blank",textContent:"この大会の閲覧ページ"});bar.append(view);
