@@ -59,7 +59,7 @@ table.standings{border-collapse:separate;border-spacing:0}
 .form input[type=number]{text-align:left;font-size:inherit}
 textarea{font:inherit;color:var(--fg);background:var(--input);border:1px solid var(--line);border-radius:5px;padding:5px}
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.form .four input{font-size:12px;padding:6px 4px}
-.more{font-size:14px;margin-top:20px}.more .form{margin:8px 0}
+.listrow{display:flex;gap:8px;align-items:center;max-width:760px;margin:4px 0}.listrow span{flex:1;min-width:0;overflow-wrap:anywhere}.more h3{font-size:14px;margin:16px 0 4px}.more{font-size:14px;margin-top:20px}.more .form{margin:8px 0}
 /* スマホ：見出しの下に内容を置く（画面表示だけ。PDFは変わらない） */
 @media (max-width:600px){
 .youkou{padding:16px 12px;font-size:15px;line-height:1.7}

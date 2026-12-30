@@ -172,7 +172,7 @@ function match(n){
 const timers={},chains={};
 function status(t){document.getElementById("status").textContent=t}
 function persist(path,data){
-  if(!db){try{if(path==="private/teamdb")localStorage.setItem("taikai_teamdb",JSON.stringify(teamdb));else localStorage.setItem("taikai",JSON.stringify({results,config}))}catch(e){}return}
+  if(!db){try{if(path==="private/teamdb")localStorage.setItem("taikai_teamdb",JSON.stringify(teamdb));else if(path==="private/lists")localStorage.setItem("taikai_lists",JSON.stringify(lists));else localStorage.setItem("taikai",JSON.stringify({results,config}))}catch(e){}return}
   clearTimeout(timers[path]);
   timers[path]=setTimeout(()=>{delete timers[path];
     chains[path]=(chains[path]||Promise.resolve()).then(()=>db.doc(path).set(data())).then(()=>status("保存しました"),()=>status("保存できませんでした。編集権限と通信状態を確認して、もう一度入力してください。"));
@@ -400,7 +400,7 @@ const DEF12={name:"第１回 信貴グリーンカップ",cat:"Ｕ－１１",hos
 function info(k){const i=config.info||{};
   if(is12()&&k==="date2")return "";if(i[k]!=null)return i[k];if(k==="name"&&config.title)return config.title;
   const who={contactName:"contactOrg",contactPhone:"contactOrg",contact2Name:"contact2Org",contact2Phone:"contact2Org"}[k];
-  if(who){const o=orgList.find(x=>x.name===info(who));return o?(k.endsWith("Name")?o.rep:o.phone):""}
+  if(who){const o=findOrg(info(who));return o?(k.endsWith("Name")?o.rep:o.phone):""}
   if(is12()&&k in DEF12){const d=DEF12[k];return typeof d==="function"?d():d}
   if(is24()&&k in DEF24){const d=DEF24[k];return typeof d==="function"?d():d}
   if(is1()&&k in DEF32S)return DEF32S[k];
@@ -408,7 +408,8 @@ function info(k){const i=config.info||{};
   return DEF[k]}
 function setInfo(patch){const keep={};for(const k of["contactName","contactPhone","contact2Name","contact2Phone"])if(info(k))keep[k]=info(k);setConfig({info:{...config.info,...keep,...patch}})}
 /* 会場は suf="" が会場1、"2" "3" が会場2・3 */
-const venueRow=(suf="")=>VENUES.find(v=>v[0]===info("venue"+suf));
+/* 一覧から追加した会場は、選んだときに住所と駐車場を大会の設定へ写す（閲覧ページでも表示できるように） */
+const venueRow=(suf="")=>{const n=info("venue"+suf),c=info("venueData"+suf);return VENUES.find(v=>v[0]===n)||(c&&c.name===n?[c.name,c.address,c.parking]:undefined)};
 const address=(suf="")=>info("address"+suf)||(venueRow(suf)||[])[1]||"";
 const venueSufs=()=>is1()?[""]:is32()?["","2","3"]:is24()?["","2"]:[""];
 function defaultParking(){
@@ -439,22 +440,25 @@ function field(k,label,opt={}){
   else if(opt.area){el=$("textarea",{id,rows:opt.area})}
   else{el=$("input",{id,type:opt.type||"text"});if(opt.list)el.setAttribute("list",opt.list)}
   el.addEventListener(opt.options?"change":"input",()=>{const p={[k]:el.value};
-    if(k==="contactOrg"){const o=orgList.find(x=>x.name===el.value);p.contactName=o?o.rep:"";p.contactPhone=o?o.phone:""}
-    if(k==="contact2Org"){const o=orgList.find(x=>x.name===el.value);p.contact2Name=o?o.rep:"";p.contact2Phone=o?o.phone:""}
+    if(k==="contactOrg"){const o=findOrg(el.value);p.contactName=o?o.rep:"";p.contactPhone=o?o.phone:""}
+    if(k==="contact2Org"){const o=findOrg(el.value);p.contact2Name=o?o.rep:"";p.contact2Phone=o?o.phone:""}
+    if(k==="sponsor"){const x=lists.sponsors.find(x=>x.name===el.value);p.shop=x?x.text:null}
     if(is24()&&k.startsWith("tour"))for(const i of[1,2,3])p["slot"+i]=String(kindAt(i));
     setInfo(p)});
-  updaters.push(()=>{if(document.activeElement!==el)el.value=(opt.value?opt.value():info(k))??"";if(opt.ph)el.placeholder=opt.ph()});
+  updaters.push(()=>{if(document.activeElement!==el){const x=(opt.value?opt.value():info(k))??"";
+    if(opt.options&&x&&![...el.options].some(o=>o.value===String(x)))el.append($("option",{value:x,textContent:x}));el.value=x}if(opt.ph)el.placeholder=opt.ph()});
   return [$("label",{htmlFor:id,textContent:label}),el];
 }
 /* 会場は一覧から選ぶ。一覧に無いときは手入力 */
 function venueFields(suf="",title="会場"){
   const OTHER="__other",vk="venue"+suf;
-  const sel=$("select",{id:"f_venueSel"+suf},...(suf?[$("option",{value:"",textContent:"（なし）"})]:[]),...VENUES.map(x=>$("option",{value:x[0],textContent:x[0]})),$("option",{value:OTHER,textContent:"その他（手入力）"}));
+  const sel=$("select",{id:"f_venueSel"+suf},...(suf?[$("option",{value:"",textContent:"（なし）"})]:[]),...venueNames().map(n=>$("option",{value:n,textContent:n})),$("option",{value:OTHER,textContent:"その他（手入力）"}));
   const inp=$("input",{id:"f_venue"+suf,type:"text"}),label=$("label",{htmlFor:"f_venue"+suf,textContent:title+"の名前（手入力）"});
   let manual=false;
-  sel.onchange=()=>{manual=sel.value===OTHER;setInfo({[vk]:manual?"":sel.value,["address"+suf]:"",parkingText:null})};
+  sel.onchange=()=>{manual=sel.value===OTHER;const x=lists.venues.find(x=>x.name===sel.value);setInfo({[vk]:manual?"":sel.value,["address"+suf]:"",["venueData"+suf]:x?{...x}:null,parkingText:null})};
   inp.oninput=()=>setInfo({[vk]:inp.value});
   updaters.push(()=>{const listed=!!venueRow(suf),none=suf&&!info(vk)&&!manual;
+    if(listed&&![...sel.options].some(o=>o.value===info(vk)))sel.append($("option",{value:info(vk),textContent:info(vk)}));
     sel.value=listed?info(vk):none?"":OTHER;inp.hidden=label.hidden=listed||none;if(document.activeElement!==inp)inp.value=info(vk)||""});
   return [$("label",{htmlFor:"f_venueSel"+suf,textContent:title}),sel,label,inp];
 }
@@ -480,8 +484,48 @@ function formatButtons(current){
   });
   return [$("div",{className:"formats"},...list),note];
 }
+/* あとから追加した団体・協賛・会場（全大会で共通。管理者だけが読み書き） */
+let lists={orgs:[],sponsors:[],venues:[]},listsOpen=false,listsNote="";
+function setLists(d){lists={orgs:d?.orgs||[],sponsors:d?.sponsors||[],venues:d?.venues||[]}}
+const findOrg=n=>lists.orgs.find(x=>x.name===n)||orgList.find(x=>x.name===n);
+const orgNames=()=>[...new Set([...ORGS,...lists.orgs.map(x=>x.name)])];
+const venueNames=()=>[...new Set([...VENUES.map(x=>x[0]),...lists.venues.map(x=>x.name)])];
+function listsBlock(){
+  const kinds=[
+    {key:"orgs",title:"主催・協力の団体",builtin:ORGS,fields:[["name","団体名"],["rep","担当者（任意）"],["phone","電話番号（任意）"]]},
+    {key:"sponsors",title:"協賛",builtin:[SHOP],fields:[["name","協賛の名前"],["text","要項に載せる案内文（任意）",3]]},
+    {key:"venues",title:"会場",builtin:VENUES.map(x=>x[0]),fields:[["name","会場の名前"],["address","住所"],["parking","駐車場の案内文",5]]}];
+  const save=()=>{persist("private/lists",()=>lists);views()};
+  /* 使用中の大会にも、直した内容を反映する */
+  const apply=(key,x)=>{
+    if(key==="sponsors"&&info("sponsor")===x.name)setInfo({shop:x.text});
+    if(key==="venues")for(const suf of venueSufs())if(info("venue"+suf)===x.name)setInfo({["venueData"+suf]:{...x},parkingText:null});
+  };
+  const parts=kinds.map(k=>{
+    const inputs=k.fields.map(([f,label,rows])=>{const id="add_"+k.key+"_"+f,el=rows?$("textarea",{id,rows}):$("input",{id,type:f==="phone"?"tel":"text"});
+      if(k.key==="venues"&&f==="parking")el.value=GENERAL_PARK;return [$("label",{htmlFor:id,textContent:label}),el,f]});
+    const note=$("div",{className:"note",textContent:listsNote===k.key?"リストに保存しました。上の欄で選べます。":""});
+    const add=$("button",{type:"button",textContent:k.title+"をリストに追加",id:"addbtn_"+k.key});
+    add.onclick=()=>{const x=Object.fromEntries(inputs.map(([,el,f])=>[f,el.value.trim()]));
+      if(!x.name){note.textContent="名前を入力してください。";return}
+      if(k.builtin.includes(x.name)){note.textContent="「"+x.name+"」は最初からリストにあります。";return}
+      lists={...lists,[k.key]:[...lists[k.key].filter(y=>y.name!==x.name),x]};listsNote=k.key;apply(k.key,x);save()};
+    const items=lists[k.key].map(x=>{
+      const fix=$("button",{type:"button",textContent:"直す"}),del=$("button",{type:"button",textContent:"削除"});
+      fix.onclick=()=>{for(const [,el,f] of inputs)el.value=x[f]||"";note.textContent="直したら「リストに追加」を押してください（名前が同じなら上書きします）。";inputs[0][1].focus()};
+      let sure=false;del.onclick=()=>{if(!sure){sure=true;del.textContent="本当に削除";return}lists={...lists,[k.key]:lists[k.key].filter(y=>y.name!==x.name)};listsNote="";save()};
+      return $("div",{className:"listrow"},$("span",{textContent:x.name}),fix,del)});
+    return [$("h3",{textContent:k.title}),...(items.length?items:[$("div",{className:"meta",textContent:"追加したものはまだありません。"})]),
+      $("div",{className:"form"},...inputs.flatMap(([l,el])=>[l,el]),$("span"),add),note];
+  });
+  const d=$("details",{className:"more",id:"listsBox",open:listsOpen},$("summary",{textContent:"主催・協力／協賛／会場をリストに追加・削除"}),
+    $("div",{className:"meta",textContent:"ここで追加したものは、すべての大会の選択欄に出ます。削除しても、すでに選んでいる大会の内容は変わりません。"}),...parts.flat());
+  d.addEventListener("toggle",()=>{listsOpen=d.open});
+  listsNote="";
+  return d;
+}
 function sheetView(v){
-  const orgs=["",...ORGS],times=Object.keys(FORMATS),wide=multi();
+  const orgs=["",...orgNames()],times=Object.keys(FORMATS),wide=multi();
   const ranks=[0,1,2,3].map(i=>{
     const id="f_rank"+(i+1),label="会場"+((i>>1)+1)+"AB"[i%2];
     const sel=$("select",{id},...[1,2,3,4].map(r=>$("option",{value:r})));
@@ -500,7 +544,8 @@ function sheetView(v){
   const courtFields=day=>courts().map(q=>field("day"+day+"abcd"[q],(is12()?"":day+"日目")+"会場 "+(wide?courtName(q):courtName(q)+"面"),{ph:()=>ground(day,q)}));
   const one=is12();
   v.append($("h2",{textContent:"大会の形式"}),...formatButtons(fmt()),$("div",{className:"meta",textContent:"ここに入力した内容が、大会要項・予選リーグ・トーナメントの各ページに反映されます。"}),
-    block("大会",field("name","大会名"),field("cat","カテゴリー",{options:Object.keys(CATS)}),field("host1","主催 1",{options:orgs}),field("host2","主催 2",{options:orgs}),field("sponsor","協賛",{options:["",SHOP]}),field("coop1","協力 1",{options:orgs}),field("coop2","協力 2",{options:orgs})),
+    block("大会",field("name","大会名"),field("cat","カテゴリー",{options:Object.keys(CATS)}),field("host1","主催 1",{options:orgs}),field("host2","主催 2",{options:orgs}),field("sponsor","協賛",{options:["",SHOP,...lists.sponsors.map(x=>x.name)]}),field("coop1","協力 1",{options:orgs}),field("coop2","協力 2",{options:orgs}),
+      [$("span"),$("div",{className:"meta",textContent:"団体・協賛・会場が一覧に無いときは、このページの下の「リストに追加・削除」で追加できます。"})]),
     block("日時と会場",field("date1",one?"開催日":"1日目",{type:"date"}),one?[]:field("date2","2日目",{type:"date"}),
       ...venueSufs().flatMap((suf,i)=>[...venueFields(suf,wide?"会場"+(i+1):"会場"),field("address"+suf,(wide?"会場"+(i+1)+"の住所":"住所")+"（空欄は自動）",{ph:()=>address(suf)})]),
       field("parkingText","駐車場の案内文",{area:6,value:parkingText}),$("span"),$("div",{className:"meta",textContent:"会場を選ぶと自動で入ります。行の先頭に ★ を付けると、要項で太字と下線になります。"}),
@@ -524,7 +569,7 @@ function sheetView(v){
   v.append(block("参加チーム",teamRows),teamOptions("dl-short"));
   const d=$("details",{className:"more"},$("summary",{textContent:"要項の文章を直す"}),$("div",{className:"form"},...[["purpose","大会趣旨",4],["eligibility","参加資格",4],["system","試合方式",10],["method","競技方法",5],["referee","審判",5],["award","表彰",2],["operation","大会運営",3],["notice","お願いと注意事項",8],["shop","協賛の案内",3]].flatMap(([k,l,n])=>field(k,l,{area:n}))),
     $("div",{className:"meta",textContent:"{学年} はカテゴリー、{試合時間} は"+(is12()?"予選リーグ":"1日目")+"の試合時間に置き換わります。"}));
-  v.append(d);
+  v.append(d,listsBlock());
 }
 function dateText(){
   const f=s=>{if(!s)return null;const d=new Date(s+"T00:00:00");return {y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate(),w:"日月火水木金土"[d.getDay()]}};
@@ -623,13 +668,27 @@ function makePdf(images){
   out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n${at.map(p=>String(p).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<</Size ${objs.length+1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
   return new Blob([Uint8Array.from(out,c=>c.charCodeAt(0))],{type:"application/pdf"});
 }
+/* 端末に保存する。iPhoneでホーム画面から開いたときは、ダウンロードの代わりに共有の画面を出す */
+async function saveFile(data,name,msg){
+  if(navigator.standalone===true&&navigator.canShare){
+    const files=[new File([data],name,{type:"application/pdf"})];
+    if(navigator.canShare({files})){
+      const share=async()=>{try{await navigator.share({files});msg.textContent=""}catch(e){
+        if(e.name==="AbortError")return;
+        /* PDF作りに時間がかかると共有を開けないので、もう一度押してもらう */
+        const b=$("button",{type:"button",textContent:"PDFができました。ここを押して保存"});b.onclick=share;msg.replaceChildren(b)}};
+      return share();
+    }
+  }
+  $("a",{href:URL.createObjectURL(data),download:name}).click();
+}
 function outlineView(v){
   const box=$("div"),msg=$("div",{className:"meta"});
   const save=$("button",{textContent:"このページをPDFで保存",hidden:!dl&&!!window.claude});
   save.onclick=async()=>{
     try{
       const data=makePdf(drawPdf(box));
-      if(!dl){const a=$("a",{href:URL.createObjectURL(data),download:"大会要項.pdf"});a.click();return}
+      if(!dl){await saveFile(data,"大会要項.pdf",msg);return}
       await dl.save({filename:"大会要項.pdf",data});msg.textContent="PDFを保存しました。";
     }catch(e){msg.textContent=e.code==="declined"?"":"PDFを保存できませんでした。もう一度お試しください。"}
   };
@@ -772,7 +831,7 @@ function pdfButton(filename,make,label="このページをPDFで保存"){
     b.disabled=true;
     try{
       const name=typeof filename==="function"?filename():filename,data=makePdf(await make());
-      if(!dl)$("a",{href:URL.createObjectURL(data),download:name}).click();
+      if(!dl)await saveFile(data,name,msg);
       else{await dl.save({filename:name,data});msg.textContent="PDFを保存しました。"}
     }catch(e){msg.textContent=e.code==="declined"?"":"PDFを保存できませんでした。もう一度お試しください。"}
     b.disabled=false;
@@ -1154,11 +1213,13 @@ addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(TABS[k])sho
     if(window.SEED){orgList=window.SEED.orgs}
     try{const d=JSON.parse(localStorage.getItem("taikai"));if(d){results=d.results||{};config=d.config||{}}}catch(e){}
     if(window.SEED&&!config.info)config.info={...window.SEED.contact};
-    let td=window.SEED?.teamdb;try{td=JSON.parse(localStorage.getItem("taikai_teamdb"))||td}catch(e){}setTeamdb(td);loaded=true;
+    let td=window.SEED?.teamdb;try{td=JSON.parse(localStorage.getItem("taikai_teamdb"))||td}catch(e){}setTeamdb(td);try{setLists(JSON.parse(localStorage.getItem("taikai_lists")))}catch(e){}loaded=true;
     status("この端末だけに保存されます（他の人とは共有されません）");remote();return;
   }
     views();
   if(!window.VIEWER)db.doc("private/teamdb").onSnapshot(s=>{if(!timers["private/teamdb"]){setTeamdb(s.exists?s.data():null);refresh()}},()=>{});
+  if(!window.VIEWER)db.doc("private/lists").onSnapshot(s=>{if(timers["private/lists"])return;const before=JSON.stringify(lists);setLists(s.exists?s.data():null);
+    if(JSON.stringify(lists)!==before){if(tab==="settings")views();else refresh()}},()=>{});
   if(!window.VIEWER)db.doc("private/main").get().then(d=>{if(d.exists){orgList=d.data().orgs;refresh()}}).catch(()=>{});
   const fail=()=>status("読み込めませんでした。ページを開き直してください。");
   db.collection("results").onSnapshot(s=>{
