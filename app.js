@@ -485,11 +485,14 @@ function formatButtons(current){
   return [$("div",{className:"formats"},...list),note];
 }
 /* あとから追加した団体・協賛・会場（全大会で共通。管理者だけが読み書き） */
-let lists={orgs:[],sponsors:[],venues:[]},listsOpen=false,listsNote="";
-function setLists(d){lists={orgs:d?.orgs||[],sponsors:d?.sponsors||[],venues:d?.venues||[]}}
+let lists={orgs:[],sponsors:[],venues:[],hidden:{}},listsOpen=false,listsNote="";
+function setLists(d){lists={orgs:d?.orgs||[],sponsors:d?.sponsors||[],venues:d?.venues||[],hidden:d?.hidden||{}}}
 const findOrg=n=>lists.orgs.find(x=>x.name===n)||orgList.find(x=>x.name===n);
-const orgNames=()=>[...new Set([...ORGS,...lists.orgs.map(x=>x.name)])];
-const venueNames=()=>[...new Set([...VENUES.map(x=>x[0]),...lists.venues.map(x=>x.name)])];
+/* 最初からある項目は、削除すると選択欄に出さないだけにする（元に戻せる。使っている大会の表示は変わらない） */
+const kept=(key,builtin)=>builtin.filter(n=>!(lists.hidden[key]||[]).includes(n));
+const orgNames=()=>[...new Set([...kept("orgs",ORGS),...lists.orgs.map(x=>x.name)])];
+const sponsorNames=()=>[...kept("sponsors",[SHOP]),...lists.sponsors.map(x=>x.name)];
+const venueNames=()=>[...new Set([...kept("venues",VENUES.map(x=>x[0])),...lists.venues.map(x=>x.name)])];
 function listsBlock(){
   const kinds=[
     {key:"orgs",title:"主催・協力の団体",builtin:ORGS,fields:[["name","団体名"],["rep","担当者（任意）"],["phone","電話番号（任意）"]]},
@@ -508,14 +511,23 @@ function listsBlock(){
     const add=$("button",{type:"button",textContent:k.title+"をリストに追加",id:"addbtn_"+k.key});
     add.onclick=()=>{const x=Object.fromEntries(inputs.map(([,el,f])=>[f,el.value.trim()]));
       if(!x.name){note.textContent="名前を入力してください。";return}
-      if(k.builtin.includes(x.name)){note.textContent="「"+x.name+"」は最初からリストにあります。";return}
+      if(k.builtin.includes(x.name)){note.textContent="「"+x.name+"」は最初からある項目です。削除した場合は「元に戻す」を押してください。";return}
       lists={...lists,[k.key]:[...lists[k.key].filter(y=>y.name!==x.name),x]};listsNote=k.key;apply(k.key,x);save()};
-    const items=lists[k.key].map(x=>{
-      const fix=$("button",{type:"button",textContent:"直す"}),del=$("button",{type:"button",textContent:"削除"});
-      fix.onclick=()=>{for(const [,el,f] of inputs)el.value=x[f]||"";note.textContent="直したら「リストに追加」を押してください（名前が同じなら上書きします）。";inputs[0][1].focus()};
-      let sure=false;del.onclick=()=>{if(!sure){sure=true;del.textContent="本当に削除";return}lists={...lists,[k.key]:lists[k.key].filter(y=>y.name!==x.name)};listsNote="";save()};
-      return $("div",{className:"listrow"},$("span",{textContent:x.name}),fix,del)});
-    return [$("h3",{textContent:k.title}),...(items.length?items:[$("div",{className:"meta",textContent:"追加したものはまだありません。"})]),
+    /* 2回押すと削除する */
+    const delButton=act=>{const del=$("button",{type:"button",textContent:"削除"});let sure=false;
+      del.onclick=()=>{if(!sure){sure=true;del.textContent="本当に削除";return}listsNote="";act();save()};return del};
+    const gone=(lists.hidden[k.key]||[]).filter(n=>k.builtin.includes(n));
+    const setHidden=a=>{lists={...lists,hidden:{...lists.hidden,[k.key]:a}}};
+    const items=[
+      ...kept(k.key,k.builtin).map(n=>$("div",{className:"listrow"},$("span",{textContent:n}),delButton(()=>setHidden([...gone,n])))),
+      ...lists[k.key].map(x=>{
+        const fix=$("button",{type:"button",textContent:"直す"});
+        fix.onclick=()=>{for(const [,el,f] of inputs)el.value=x[f]||"";note.textContent="直したら「リストに追加」を押してください（名前が同じなら上書きします）。";inputs[0][1].focus()};
+        return $("div",{className:"listrow"},$("span",{textContent:x.name}),fix,delButton(()=>{lists={...lists,[k.key]:lists[k.key].filter(y=>y.name!==x.name)}}))})];
+    const restore=gone.length?[$("div",{className:"meta",textContent:"削除した項目"}),...gone.map(n=>{
+      const back=$("button",{type:"button",textContent:"元に戻す"});back.onclick=()=>{setHidden(gone.filter(y=>y!==n));listsNote="";save()};
+      return $("div",{className:"listrow gone"},$("span",{textContent:n}),back)})]:[];
+    return [$("h3",{textContent:k.title}),...(items.length?items:[$("div",{className:"meta",textContent:"リストは空です。"})]),...restore,
       $("div",{className:"form"},...inputs.flatMap(([l,el])=>[l,el]),$("span"),add),note];
   });
   const d=$("details",{className:"more",id:"listsBox",open:listsOpen},$("summary",{textContent:"主催・協力／協賛／会場をリストに追加・削除"}),
@@ -544,7 +556,7 @@ function sheetView(v){
   const courtFields=day=>courts().map(q=>field("day"+day+"abcd"[q],(is12()?"":day+"日目")+"会場 "+(wide?courtName(q):courtName(q)+"面"),{ph:()=>ground(day,q)}));
   const one=is12();
   v.append($("h2",{textContent:"大会の形式"}),...formatButtons(fmt()),$("div",{className:"meta",textContent:"ここに入力した内容が、大会要項・予選リーグ・トーナメントの各ページに反映されます。"}),
-    block("大会",field("name","大会名"),field("cat","カテゴリー",{options:Object.keys(CATS)}),field("host1","主催 1",{options:orgs}),field("host2","主催 2",{options:orgs}),field("sponsor","協賛",{options:["",SHOP,...lists.sponsors.map(x=>x.name)]}),field("coop1","協力 1",{options:orgs}),field("coop2","協力 2",{options:orgs}),
+    block("大会",field("name","大会名"),field("cat","カテゴリー",{options:Object.keys(CATS)}),field("host1","主催 1",{options:orgs}),field("host2","主催 2",{options:orgs}),field("sponsor","協賛",{options:["",...sponsorNames()]}),field("coop1","協力 1",{options:orgs}),field("coop2","協力 2",{options:orgs}),
       [$("span"),$("div",{className:"meta",textContent:"団体・協賛・会場が一覧に無いときは、このページの下の「リストに追加・削除」で追加できます。"})]),
     block("日時と会場",field("date1",one?"開催日":"1日目",{type:"date"}),one?[]:field("date2","2日目",{type:"date"}),
       ...venueSufs().flatMap((suf,i)=>[...venueFields(suf,wide?"会場"+(i+1):"会場"),field("address"+suf,(wide?"会場"+(i+1)+"の住所":"住所")+"（空欄は自動）",{ph:()=>address(suf)})]),
