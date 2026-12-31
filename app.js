@@ -351,7 +351,7 @@ function diagram(b){
   return box;
 }
 /* ===== 入力シートと大会要項 ===== */
-const CATS={"U-7":"１","U-8":"２","U-9":"３","U-10":"４","U-11":"５","U-12":"６"};
+const CATS={"Ｕ－７":"１","Ｕ－８":"２","Ｕ－９":"３","Ｕ－１０":"４","Ｕ－１１":"５","Ｕ－１２":"６"};
 const FORMATS={"15分1本":[20,"１５分 １本"],"20分1本":[25,"２０分 １本"],"12分-3分-12分":[30,"前半１２分―ハーフタイム３分―後半１２分"],"15分-3分-15分":[35,"前半１５分―ハーフタイム３分―後半１５分"],"20分-5分-20分":[50,"前半２０分―ハーフタイム５分―後半２０分"]};
 const GENERAL_PARK="駐車スペース等の注意事項は別紙案内図をご確認ください。\n★周辺道路への駐車はご遠慮ください。【厳守の事】";
 const limit=n=>(n?`台数制限は、各チーム${n}台でお願いします。`:"台数制限はありません。")+"\n";
@@ -646,36 +646,50 @@ function drawPdf(root){
   const probe=document.createElement("canvas").getContext("2d");probe.font=font(13);
   const wrap=(s,w)=>s.split("\n").flatMap(line=>{const out=[];let cur="";for(const ch of line){if(cur&&probe.measureText(cur+ch).width>w&&!"、。）)」】．，".includes(ch)){out.push(cur);cur=ch}else cur+=ch}out.push(cur);return out});
   const title=root.querySelector("h2"),head=[title.firstChild.textContent,title.lastChild.textContent];
-  const blocks=[{h:60,draw(g,y){g.font=font(18,true);g.textAlign="center";head.forEach((t,i)=>g.fillText(t,W/2,y+18+i*25,CW));g.textAlign="left"}}];
+  const blocks=[{h:()=>60,draw(g,y){g.font=font(18,true);g.textAlign="center";head.forEach((t,i)=>g.fillText(t,W/2,y+18+i*25,CW));g.textAlign="left"}}];
   for(const row of root.querySelectorAll(".yrow")){
     const label=[...row.querySelector("h3").textContent],tbl=row.querySelector("table");
     const trs=tbl?[...tbl.rows].map(r=>[...r.cells].map(c=>c.textContent)):null;
     const lines=trs?[]:wrap(row.querySelector(".pre").textContent,TW),qr=row.querySelector("canvas.qr");
     const em=new Set([...row.querySelectorAll(".em")].flatMap(e=>wrap(e.textContent,TW)));
     const write=(g,t,y)=>{const b=em.has(t);g.font=font(13,b);g.fillText(t,TX,y,TW);if(b)g.fillRect(TX,y+2,Math.min(g.measureText(t).width,TW),1)};
-    blocks.push({h:(trs?trs.length*21:Math.max(1,lines.length)*LH+(qr?84:0))+6,draw(g,y){
+    blocks.push({h:(lh,pad)=>(trs?trs.length*21:Math.max(1,lines.length)*lh+(qr?84:0))+pad,draw(g,y,lh){
       g.font=font(13,true);
       const gap=(LW-label.reduce((n,c)=>n+g.measureText(c).width,0))/(label.length-1||1);
       let x=M;for(const c of label){g.fillText(c,x,y+13);x+=g.measureText(c).width+gap}
-      if(!trs){lines.forEach((t,i)=>write(g,t,y+13+i*LH));if(qr)g.drawImage(qr,TX,y+lines.length*LH,84,84);return}
+      if(!trs){lines.forEach((t,i)=>write(g,t,y+13+i*lh));if(qr)g.drawImage(qr,TX,y+lines.length*lh,84,84);return}
       const first=88,cw=(TW-first)/(trs[0].length-1);g.textAlign="center";g.lineWidth=.8;g.strokeStyle="#555";
       trs.forEach((cells,r)=>cells.forEach((t,i)=>{const cx=TX+(i?first+cw*(i-1):0),w=i?cw:first;g.strokeRect(cx,y+r*21,w,21);g.font=font(12,!i);g.fillText(t,cx+w/2,y+r*21+15,w-6)}));
       g.textAlign="left";
     }});
   }
-  const total=blocks.reduce((n,b)=>n+b.h,0);
-  let pages=[blocks];
-  /* 行が多いときは、少し小さくしてでも1ページに収める。12チームはできるだけ1ページにする */
-  if(total>H/(is12()?.72:multi()||is1()?.8:.9)){
-    let y=0,cut=1,best=Infinity;blocks.forEach((b,i)=>{if(i&&Math.abs(y-total/2)<best){best=Math.abs(y-total/2);cut=i}y+=b.h});
-    pages=[blocks.slice(0,cut),blocks.slice(cut)];
+  const height=(list,lh,pad)=>list.reduce((n,b)=>n+b.h(lh,pad),0);
+  /* 12チームはできるだけ1ページにする */
+  const limit=H/(is12()?.72:multi()||is1()?.8:.9);
+  let pages=[{list:blocks,lh:LH,pad:6}];
+  if(height(blocks,LH,6)>limit){
+    /* 入りきらないときは、まず行間を詰めて1ページに収める */
+    let one=null;
+    for(let lh=LH,pad=6;lh>=14.2&&!one;lh-=.2,pad=Math.max(3,pad-.3))if(height(blocks,lh,pad)<=limit)one={list:blocks,lh,pad};
+    if(one)pages=[one];
+    else{
+      /* それでも2ページになるときは、2ページの高さが近くなる所で分け、行間を広げて余白を減らす */
+      let cut=1,best=Infinity;
+      for(let i=1;i<blocks.length;i++){const m=Math.max(height(blocks.slice(0,i),LH,6),height(blocks.slice(i),LH,6));if(m<best){best=m;cut=i}}
+      pages=[blocks.slice(0,cut),blocks.slice(cut)].map(list=>{
+        let lh=LH,pad=6;
+        while(lh<23&&height(list,lh+.2,pad+.4)<=H){lh+=.2;pad+=.4}
+        /* 行の少ないページは、残りを項目の間に分ける */
+        pad+=Math.max(0,Math.min(18,(H-height(list,lh,pad))/list.length));
+        return {list,lh,pad}});
+    }
   }
-  return pages.map(list=>{
+  return pages.map(({list,lh,pad})=>{
     const S=2.5,cv=document.createElement("canvas");cv.width=W*S;cv.height=Math.round(PH*S);
     const g=cv.getContext("2d");g.scale(S,S);g.fillStyle="#fff";g.fillRect(0,0,W,PH);g.fillStyle="#000";
-    const k=Math.min(1,H/list.reduce((n,b)=>n+b.h,0));
+    const k=Math.min(1,H/height(list,lh,pad));
     g.translate(W*(1-k)/2,M);g.scale(k,k);let y=0;
-    for(const b of list){b.draw(g,y);y+=b.h}
+    for(const b of list){b.draw(g,y,lh);y+=b.h(lh,pad)}
     return {w:cv.width,h:cv.height,jpg:atob(cv.toDataURL("image/jpeg",.92).split(",")[1])};
   });
 }
