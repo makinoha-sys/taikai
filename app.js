@@ -784,7 +784,7 @@ function leaguePage(v){
       rows.forEach((r,i)=>{
         const xs=frame(p,X,ty,WW,24),mid=ty+12;
         T(i+1,xs[0]+9,mid,{s:11});T(r.name,xs[1]+40,mid,{w:76,s:11});
-        rows.forEach((o,j)=>{const x=xs[2+j],v=r.vs[o.i];if(o===r){const b=baseOf(r.name);if(b)T(b,x+cw/2,mid,{w:cw-4,s:11});else line(x,ty,x+cw,ty+24)}else if(v)T(`${v.pt===3?"○":v.pt===1?"△":"●"} ${v.f} － ${v.a}`,x+cw/2,mid,{w:cw-4,s:11})});
+        rows.forEach((o,j)=>{const x=xs[2+j],v=r.vs[o.i];if(o===r){const b=baseOf(r.name);if(b){box(x,ty,cw,24,"#d4d4d4");T(b,x+cw/2,mid,{w:cw-4,s:11})}else line(x,ty,x+cw,ty+24)}else if(v)T(`${v.pt===3?"○":v.pt===1?"△":"●"} ${v.f} － ${v.a}`,x+cw/2,mid,{w:cw-4,s:11})});
         [r.p,r.gf,r.ga,r.gf-r.ga,r.n?r.rank:""].forEach((t,j)=>T(t,xs[2+nt+j]+WW[2+nt+j]/2,mid,{s:11}));
         ty+=24;
       });
