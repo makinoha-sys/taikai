@@ -227,7 +227,7 @@ function groupTable(g){
         rank=$("td",{},s);
       }
       return $("tr",{},nameCell(r.name),...rows.map(o=>{
-        if(o===r)return $("td",{className:"diag"});const v=r.vs[o.i];
+        if(o===r){const b=baseOf(r.name);return $("td",{className:"diag",title:b},$("span",{className:"fit",textContent:b}))}const v=r.vs[o.i];
         return $("td",{textContent:v?(v.pt===3?"○ ":v.pt===1?"△ ":"● ")+v.f+"－"+v.a:""})}),
         ...[r.p,r.gf,r.ga,r.gf-r.ga].map(v=>$("td",{textContent:v})),rank);
     });
@@ -784,7 +784,7 @@ function leaguePage(v){
       rows.forEach((r,i)=>{
         const xs=frame(p,X,ty,WW,24),mid=ty+12;
         T(i+1,xs[0]+9,mid,{s:11});T(r.name,xs[1]+40,mid,{w:76,s:11});
-        rows.forEach((o,j)=>{const x=xs[2+j],v=r.vs[o.i];if(o===r)line(x,ty,x+cw,ty+24);else if(v)T(`${v.pt===3?"○":v.pt===1?"△":"●"} ${v.f} － ${v.a}`,x+cw/2,mid,{w:cw-4,s:11})});
+        rows.forEach((o,j)=>{const x=xs[2+j],v=r.vs[o.i];if(o===r){const b=baseOf(r.name);if(b)T(b,x+cw/2,mid,{w:cw-4,s:11});else line(x,ty,x+cw,ty+24)}else if(v)T(`${v.pt===3?"○":v.pt===1?"△":"●"} ${v.f} － ${v.a}`,x+cw/2,mid,{w:cw-4,s:11})});
         [r.p,r.gf,r.ga,r.gf-r.ga,r.n?r.rank:""].forEach((t,j)=>T(t,xs[2+nt+j]+WW[2+nt+j]/2,mid,{s:11}));
         ty+=24;
       });
@@ -1277,7 +1277,18 @@ function views(){
   }
   refresh();
 }
-function refresh(){showTitle();updaters.forEach(f=>f())}
+/* 32チームの順位表の斜めのますに出す拠点。チーム一覧は管理者しか読めないので、
+   参加チームの分だけ大会の設定に写して、閲覧ページでも表示できるようにする */
+const baseOf=name=>!is32()||!name?"":(!window.VIEWER&&findTeam(name)?.a)||config.bases?.[name]||"";
+function syncBases(){
+  if(window.VIEWER||!loaded||!teamdbReady||!is32()||needChoice())return;
+  const bases={...config.bases};let changed=false;
+  for(const {name} of participants()){const t=findTeam(name);if(!t)continue;
+    const a=t.a||"";if((bases[name]||"")===a)continue;
+    if(a)bases[name]=a;else delete bases[name];changed=true}
+  if(changed){config={...config,bases};persist("settings/main",()=>config)}
+}
+function refresh(){syncBases();showTitle();updaters.forEach(f=>f())}
 let shown="",shownMode="",loaded=false;
 const layoutKey=()=>["venue","venue2","venueD","venueD2","day1a","day1b","day1c","day1d","day2a","day2b","day2c","day2d","start1","time1","start2","time2","rank1","rank2","rank3","rank4","tour1","tour2","tour3","tour4","slot1","slot2","slot3","lunch"].map(info).join("|")+modeKey();
 function remote(){if(modeKey()!==shownMode||((tab==="league"||tab==="tournament")&&layoutKey()!==shown))views();else refresh()}
