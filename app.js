@@ -73,7 +73,8 @@ const DEF_TEAMS32S={A:["フォルツァ長池","ヒートA","フォルテ","加�
 const DEF_TEAMS24={A:["センチュリー","正覚寺","エルセレ","奈良FC"],B:["奈良東和","朱雀","岩出","アイリスFC住吉"],C:["D高田","奈良伏見","デサフィア西宮","和泉"],D:["六条","YUASA","塚原サンクラブ","大宝"],E:["Ｐａｓｉｏｎ","山田荘","郡山","ENC"],F:["羽曳野","八木","フォルテ","梶"]};
 const DEF_TEAMS12={A:["Ｐａｓｉｏｎ","泉佐野","山田荘"],B:["サンゴウ","フォルツァ長池","Gradation"],C:["明治","梶","柏原市"],D:["葛城當麻","正覚寺","LIF"]};
 const defTeams=()=>is12()?DEF_TEAMS12:is1()?DEF_TEAMS32S:is32()?DEF_TEAMS32:is24()?DEF_TEAMS24:DEF_TEAMS;
-const teams=g=>(config.teams&&config.teams[g])||defTeams()[g];
+/* 参加チーム。「試合結果をすべて消す」のあと(blankTeams)は、入力するまで空欄 */
+const teams=g=>{const src=(config.teams&&config.teams[g])||(!config.blankTeams&&defTeams()[g])||[];return Array.from({length:size()},(_,i)=>src[i]??"")};
 
 function standings(g){
   const names=teams(g),rows=names.map((name,i)=>({i,name,p:0,gf:0,ga:0,n:0,vs:{}}));
@@ -472,7 +473,7 @@ function venueFields(suf="",title="会場"){
   return [$("label",{htmlFor:"f_venueSel"+suf,textContent:title}),sel,label,inp];
 }
 const block=(title,...rows)=>$("section",{},$("h2",{textContent:title}),$("div",{className:"form"},...rows.flat(Infinity)));
-const needChoice=()=>!window.VIEWER&&loaded&&config.format==null&&!config.teams&&!hasScores()&&!Object.keys(config.info||{}).some(k=>!k.startsWith("contact"));
+const needChoice=()=>!window.VIEWER&&loaded&&config.format==null&&!config.teams&&!config.blankTeams&&!hasScores()&&!Object.keys(config.info||{}).some(k=>!k.startsWith("contact"));
 const modeKey=()=>needChoice()?"choose":String(fmt());
 const FORMAT_LIST=[[12,"12チーム用","4つの組（3チームずつ）・1日で終了・順位ごとに3つのトーナメント"],[16,"16チーム用","4つの組・会場1か所・2日目は2つのトーナメント"],[243,"24チーム用（3コート）","6つの組・会場2か所（2面と1面）・2日目は3つのトーナメント"],[244,"24チーム用（4コート）","6つの組・会場2か所（2面ずつ）・2日目は3つのトーナメント"],[32,"32チーム用（2会場）","8つの組・会場2か所（2面ずつ）・2日目は4つのトーナメント"],[321,"32チーム用（1会場）","8つの組・会場1か所（4面）・2日目は4つのトーナメント"]];
 function setFormat(n){
@@ -586,7 +587,7 @@ function sheetView(v){
       ...(is24()?[field("contact2Org","問い合わせ先 2",{options:orgs}),field("contact2Name","担当者 2"),field("contact2Phone","電話番号 2",{type:"tel"})]:[])));
   const teamRows=[...G()].flatMap(g=>{
     const inputs=ranksList().map(n=>n-1).map(i=>{const inp=$("input",{type:"text",id:"team"+g+i,maxLength:20});inp.setAttribute("aria-label","グループ"+g+" "+(i+1));inp.setAttribute("list","dl-short");
-      inp.onchange=()=>{const t={...config.teams};for(const x of G())t[x]=[...teams(x)];t[g][i]=inp.value.trim()||defTeams()[g][i];setConfig({teams:t})};
+      inp.onchange=()=>{const t={...config.teams};for(const x of G())t[x]=[...teams(x)];t[g][i]=inp.value.trim()||(config.blankTeams?"":defTeams()[g][i]);setConfig({teams:t})};
       updaters.push(()=>{if(document.activeElement!==inp)inp.value=teams(g)?.[i]??""});return inp});
     const four=$("div",{className:"four"},...inputs);if(size()===3)four.style.gridTemplateColumns="repeat(3,minmax(0,1fr))";
     return [$("label",{textContent:"グループ"+g}),four]});
@@ -1040,7 +1041,7 @@ const setRc=patch=>setConfig({receipt:{...rc(),...patch}});
 const rcAmount=()=>rc().amount??info("fee");
 const rcDate=()=>rc().date||info("date1");
 const payee=name=>rc().names?.[name]??findTeam(name)?.n??name;
-const participants=()=>[...G()].flatMap(g=>teams(g).map((name,i)=>({g,i,name})));
+const participants=()=>[...G()].flatMap(g=>teams(g).map((name,i)=>({g,i,name}))).filter(t=>t.name);
 function receiptPdf(){
   const list=participants().filter(t=>!rc().skip?.[t.name]).map(t=>payee(t.name));
   const amount=rcAmount()===""||rcAmount()==null?"":"¥"+Number(rcAmount()).toLocaleString("ja-JP");
@@ -1267,11 +1268,11 @@ function views(){
     outlineView(v);
   }else{
     sheetView(v);
-    const clr=$("button",{textContent:"試合結果をすべて消す"}),yes=$("button",{textContent:"本当に消す",hidden:true});
+    const clr=$("button",{textContent:"試合結果をすべて消す"}),yes=$("button",{textContent:"本当に消す（参加チームも消えます）",hidden:true});
     clr.onclick=()=>{yes.hidden=!yes.hidden};
     yes.onclick=async()=>{yes.hidden=true;try{for(const k in timers){clearTimeout(timers[k]);delete timers[k]}
       if(db){await Promise.all(Object.values(chains));for(const id of Object.keys(results))await db.doc("results/"+id).delete()}
-      results={};delete newsDraft[1];delete newsDraft[2];setConfig({order:{},draw:null,times:null,receipt:null});status("試合結果を消しました")}catch(e){status("消せませんでした。編集権限と通信状態を確認してください。")}};
+      results={};delete newsDraft[1];delete newsDraft[2];setConfig({order:{},draw:null,times:null,receipt:null,teams:null,blankTeams:true});status("試合結果を消しました")}catch(e){status("消せませんでした。編集権限と通信状態を確認してください。")}};
     v.append($("h2",{textContent:"次の大会の準備"}),$("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},clr,yes));
   }
   refresh();
