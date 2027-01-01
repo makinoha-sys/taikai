@@ -1,12 +1,26 @@
 
 const $=(t,p={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(p)){k in e&&k!=="list"?e[k]=v:e.setAttribute(k,v)}e.append(...c);return e};
 /* 大会の形式。config.format: 16(会場1つ) / 32(会場2つ) / 321(32チーム、会場1つ4面) / 243・244(24チーム、合計3コート・4コート)。無ければ16 */
-const fmt=()=>[12,32,321,243,244,82].includes(config.format)?config.format:16;
+const fmt=()=>[12,32,321,243,244,82,62].includes(config.format)?config.format:16;
 /* 8チーム×2カテゴリ: グループA・Bが1つ目のカテゴリー、C・Dが2つ目。トーナメントだけで1日で終了 */
 const is8=()=>fmt()===82;
-const oneDay=()=>is12()||is8();
+/* 6チーム×2カテゴリ: グループA・Bが1つ目のカテゴリー、C・Dが2つ目（画面ではどちらもAブロック・Bブロック）。予選リーグと順位決定戦を1日で */
+const is6=()=>fmt()===62;
+const two=()=>is8()||is6();
+const LEAGUE6=()=>[games("A01 C01 A12 C12 A02 C02"),games("B01 D01 B12 D12 B02 D02")];
+const FIRST6={7:["A2","B2"],8:["C2","D2"],9:["A1","B1"],31:["A3","B3"],32:["C3","D3"],33:["C1","D1"]};
+const cat6=n=>n===8||n===32||n===33?1:0;
+const kind6=n=>n===9||n===33?"決勝":n===7||n===8?"3位決定戦":"5位決定戦";
+/* カテゴリーごとの、決勝・3位決定戦・5位決定戦の試合番号 */
+const FINAL6=[[9,7,31],[33,8,32]];
+const blockLetter=g=>"AB"[(g.charCodeAt(0)-65)%2];
+const groupName=g=>is6()?catName(g<"C"?0:1)+" "+blockLetter(g)+"ブロック":"グループ"+g;
+const catOf=n=>is6()?cat6(n):cat8(n);
+/* 1位～6位のチーム名。決まっていない順位は空欄 */
+const finalRanks=i=>FINAL6[i].flatMap(n=>{const m=match(n);return m.win==null?["",""]:[m.teams[m.win].name,m.teams[1-m.win].name]});
+const oneDay=()=>is12()||is8()||is6();
 const catName=i=>info(i?"cat2":"cat");
-const catText=()=>is8()?catName(0)+" / "+catName(1):info("cat");
+const catText=()=>two()?catName(0)+" / "+catName(1):info("cat");
 /* 試合番号ごとのカテゴリー（0か1）。コートごとに2試合ずつ交互（2つ目のカテゴリーから） */
 const cat8=n=>(n-1)%12%4<2?1:0;
 const FIRST8={1:["C1","C2"],13:["C3","C4"],2:["D1","D2"],14:["D3","D4"],3:["A1","A2"],15:["A3","A4"],4:["B1","B2"],16:["B3","B4"]};
@@ -17,7 +31,7 @@ const is24=()=>fmt()===243||fmt()===244;
 const multi=()=>fmt()===32||is24();
 /* 12チーム: 3チーム×4組、1日で終了。試合番号は Aコート①～⑫、Bコート⑬～㉔ */
 const is12=()=>fmt()===12;
-const size=()=>is12()?3:4; /* 1組のチーム数 */
+const size=()=>is12()||is6()?3:4; /* 1組のチーム数 */
 const ranksList=()=>Array.from({length:size()},(_,i)=>i+1);
 const G=()=>is32()?"ABCDEFGH":is24()?"ABCDEF":"ABCD";
 /* 画面や紙を2コートずつに分ける数（32チーム1会場は A・B と C・D） */
@@ -50,6 +64,7 @@ const shortName=k=>tourName(k+1).replace("トーナメント","");
 /* 予選リーグのコート q の試合（時間の枠ごと。null は休憩）。32チームの会場2は会場1と同じ順番で E～H組 */
 const courtMatches=q=>{
   if(is12())return LEAGUE12[q];
+  if(is6())return LEAGUE6()[q];
   if(is1())return LEAGUE32S[q];
   if(is24()&&q>1)return fmt()===243?LEAGUE243:LEAGUE244[q-2];
   return LEAGUE["AB"[q%2]].map(m=>q<2?m:[String.fromCharCode(m[0].charCodeAt(0)+4),...m.slice(1)]);
@@ -61,6 +76,7 @@ const matchNo=(list,q,k)=>(is12()?q*6:0)+gameNo(list,k);
 /* 2日目のコート q の試合番号（時間の枠ごと。null は休憩） */
 const daySlots=q=>{
   if(is8())return Array.from({length:12},(_,k)=>q*12+k+1);
+  if(is6())return q?[31,32,33]:[7,8,9];
   if(is12())return Array.from({length:6},(_,k)=>q*12+7+k);
   if(is1())return DAY32S[q];
   if(fmt()===243&&q===2)return Array.from({length:12},(_,k)=>25+k);
@@ -81,8 +97,9 @@ const DEF_TEAMS32={A:["葛城當麻","グラシオン","山田荘","玉手"],B:[
 const DEF_TEAMS32S={A:["フォルツァ長池","ヒートA","フォルテ","加茂"],B:["五條","泉佐野","梶","山田荘"],C:["パルティーダ生駒","玉川学園","山室山","エルニーニョ美和"],D:["斑鳩","大阪市ジュネッス","ジェンティーレ","ヒートB"],E:["リオグランデ","正覚寺","エルセレ","ディアマンテ大阪"],F:["Ｐａｓｉｏｎ","アイリスFC住吉","塚原サンクラブ","LIF"],G:["エストレア","TAS","松ヶ崎","兵庫"],H:["D高田","アルバ","C-GROSSO知多","藍住ユナイテッド"]};
 const DEF_TEAMS24={A:["センチュリー","正覚寺","エルセレ","奈良FC"],B:["奈良東和","朱雀","岩出","アイリスFC住吉"],C:["D高田","奈良伏見","デサフィア西宮","和泉"],D:["六条","YUASA","塚原サンクラブ","大宝"],E:["Ｐａｓｉｏｎ","山田荘","郡山","ENC"],F:["羽曳野","八木","フォルテ","梶"]};
 const DEF_TEAMS8={A:["五條","大木","奈良YMCA","正覚寺"],B:["富雄","箕面豊北","エストレア","TAS"],C:["Ｐａｓｉｏｎ Ａ","パスドゥーロ","泉佐野B","五條"],D:["D高田","泉佐野A","Ｐａｓｉｏｎ Ｂ","斑鳩"]};
+const DEF_TEAMS6={A:["Ｐａｓｉｏｎ Ａ","吉野","クリアティーバ尼崎"],B:["Ｐａｓｉｏｎ Ｂ","葛城當麻","正覚寺"],C:["Ｐａｓｉｏｎ","クリアティーバ尼崎","フォルツァ長池"],D:["ENC","山田荘","葛城當麻"]};
 const DEF_TEAMS12={A:["Ｐａｓｉｏｎ","泉佐野","山田荘"],B:["サンゴウ","フォルツァ長池","Gradation"],C:["明治","梶","柏原市"],D:["葛城當麻","正覚寺","LIF"]};
-const defTeams=()=>is8()?DEF_TEAMS8:is12()?DEF_TEAMS12:is1()?DEF_TEAMS32S:is32()?DEF_TEAMS32:is24()?DEF_TEAMS24:DEF_TEAMS;
+const defTeams=()=>is6()?DEF_TEAMS6:is8()?DEF_TEAMS8:is12()?DEF_TEAMS12:is1()?DEF_TEAMS32S:is32()?DEF_TEAMS32:is24()?DEF_TEAMS24:DEF_TEAMS;
 /* 参加チーム。「試合結果をすべて消す」のあと(blankTeams)は、入力するまで空欄 */
 const teams=g=>{const src=(config.teams&&config.teams[g])||(!config.blankTeams&&defTeams()[g])||[];return Array.from({length:size()},(_,i)=>src[i]??"")};
 
@@ -139,7 +156,7 @@ function crossRank(p){
   rows.forEach(r=>r.tied=rows.some(o=>o!==r&&cmp(o,r)===0));
   return {sorted,done:all.every(x=>x.s.done)};
 }
-const seedLabel=code=>is8()?code:is24()?code[0]+"位-"+code[1]+"位":code[0]+"組"+code[1]+"位";
+const seedLabel=code=>is6()?blockLetter(code[0])+code[1]+"位":is8()?code:is24()?code[0]+"位-"+code[1]+"位":code[0]+"組"+code[1]+"位";
 const rankOf=i=>+info("rank"+(i+1))||DEF_RANKS[i];
 /* その会場の中の番号(1～24)と、会場ごとのずれ */
 const localNo=n=>(n-1)%24+1;
@@ -147,6 +164,7 @@ const localNo=n=>(n-1)%24+1;
 const FIRST12={7:["A1","C1"],8:["B1","D1"],9:["A2","C2"],21:["B2","D2"],19:["A3","C3"],20:["B3","D3"]};
 const NEXT12={10:"L7 L8",12:"W7 W8",11:"L9 L21",24:"W9 W21",22:"L19 L20",23:"W19 W20"};
 function firstOf(n){
+  if(is6())return FIRST6[n]&&FIRST6[n].map(x=>seed(x[0],+x[1]));
   if(is8())return FIRST8[n]&&FIRST8[n].map(x=>seed(x[0],+x[1]));
   if(is12())return FIRST12[n]&&FIRST12[n].map(x=>seed(x[0],+x[1]));
   if(is24())return first24(n);
@@ -156,7 +174,7 @@ function firstOf(n){
   const r=rankOf((n>24?2:0)+f[0]);
   return [seed("ABCDEFGH"[f[1]],r),seed("ABCDEFGH"[f[2]],r)];
 }
-const drawMatches=()=>is8()?[3,15,4,16,1,13,2,14]:is12()?[7,8,9,21,19,20]:is24()?[1,2,3,4,13,14,15,16,25,26,27,28]:is1()?[0,12,24,36].flatMap(o=>[1,2,3,4].map(n=>n+o)):(is32()?[0,24]:[0]).flatMap(o=>[1,2,3,4,13,14,15,16].map(n=>n+o));
+const drawMatches=()=>is6()?FINAL6.flat():is8()?[3,15,4,16,1,13,2,14]:is12()?[7,8,9,21,19,20]:is24()?[1,2,3,4,13,14,15,16,25,26,27,28]:is1()?[0,12,24,36].flatMap(o=>[1,2,3,4].map(n=>n+o)):(is32()?[0,24]:[0]).flatMap(o=>[1,2,3,4,13,14,15,16].map(n=>n+o));
 function sources(n){
   const first=firstOf(n);
   if(first){const d=(config.draw||{})[n];return d?d.map(x=>seed(x[0],+x[1])):first}
@@ -171,7 +189,7 @@ function sources(n){
 function slot(src){
   if(src.g&&is8()){const t=teams(src.g)[src.r-1];return {name:t||src.g+src.r,ok:!!t}}
   if(src.g&&is24()){const s=crossRank(+src.g);return s.done?{name:s.sorted[src.r-1].name,ok:true}:{name:seedLabel(src.g+src.r),ok:false}}
-  if(src.g){const s=standings(src.g);return s.done?{name:s.sorted[src.r-1].name,ok:true}:{name:src.g+"組"+src.r+"位",ok:false}}
+  if(src.g){const s=standings(src.g);return s.done?{name:s.sorted[src.r-1].name,ok:true}:{name:is6()?blockLetter(src.g)+"ブロック"+src.r+"位":src.g+"組"+src.r+"位",ok:false}}
   const m=match(src.w||src.l),side=src.w?m.win:m.win==null?null:1-m.win;
   return side==null?{name:c(src.w||src.l)+(src.w?"の勝者":"の敗者"),ok:false}:m.teams[side];
 }
@@ -230,7 +248,7 @@ function groupTable(g){
   updaters.push(()=>{
     if(box.contains(document.activeElement))return;
     const {rows,done}=standings(g);
-    const head=$("tr",{},$("th",{textContent:"グループ"+g}),...rows.map(r=>nameCell(r.name)),...["勝点","得点","失点","得失点","順位"].map(t=>$("th",{textContent:t})));
+    const head=$("tr",{},$("th",{textContent:is6()?blockLetter(g)+"ブロック":"グループ"+g}),...rows.map(r=>nameCell(r.name)),...["勝点","得点","失点","得失点","順位"].map(t=>$("th",{textContent:t})));
     const body=rows.map(r=>{
       let rank=$("td",{textContent:r.n?r.rank:"-"});
       if(done&&r.tied&&!window.VIEWER){
@@ -268,6 +286,7 @@ const DEF_TOUR=["決勝トーナメント","２位トーナメント","３位ト
 const tourName=r=>{const v=info("tour"+r);return v&&!(is24()&&v!==DEF_TOUR[r-1]&&DEF_TOUR.slice(0,3).includes(v))?v:DEF_TOUR[r-1]};
 /* 会場ごとの勝ち上がり図（左・右の2つ） */
 function bracketsOf(v){
+  if(is6())return [];
   if(is8())return BRACKETS.map((b,i)=>({...b,title:catName(i)+" トーナメント",eight:true}));
   if(is12())return [[[7,8],12,10],[[9,21],24,11],[[19,20],23,22]].map(([r1,fin,third],i)=>({small:true,title:tourName(i+1),r1,fin,third,prize:i?"敢闘賞":"優勝"}));
   if(is24()){
@@ -420,6 +439,16 @@ const DEF12={name:"第１回 信貴グリーンカップ",cat:"U-11",host1:"サ�
   system:()=>{const t=tourList();return "（１） 予選リーグ\n１２チームを３チームずつA～Ｄの４つのグループに分けて総当り戦を行い、\n１位～３位を決定する。\n勝ち点は、勝ちに３点、引き分けに１点のポイントを与える。\n予選リーグの順位は、勝ち点、得失点差、総得点、当該チームの対戦結果の順で決定する。\n上記にても順位が決まらない場合はコイントスにより順位を決定する。\n（２） 順位トーナメント\n予選リーグで決定した順位同士のトーナメント（"+t[0]+"、"+t[1]+"、"+t[2]+"）を行う。\nトーナメント戦の同点時はＰＫ戦（サドンデス）にて決定する。"},
   award:()=>{const t=tourList();return t[0]+"の優勝、準優勝および、\n"+t[1]+"、"+t[2]+"の優勝に盾を授与する。"},
   operation:"閉会式は表彰チームのみで行います。\n雨天等で中止する場合は、午前６時に各チーム代表に連絡いたします。"};
+/* 6チーム×2カテゴリの初期値 */
+const DEF6={name:"ＹＰカップ",cat:"U-11",cat2:"U-9",host1:"牧の葉",host2:"吉野フットボールクラブ",sponsor:"",coop1:"Ｆ．Ｃ．Ｐａｓｉｏｎ",coop2:"",date1:"2026-04-12",venue:"吉野運動公園グラウンド",fee:"5000",contactOrg:"牧の葉",start1:"09:30",time1:"15分-3分-15分",time2:"12分-3分-12分",
+  purpose:"日頃、お世話になっている各クラブに感謝の意を表すと共に、子供たちがサッカーを通じて交流し、\nお互いの技術を磨き友情を育む。",
+  eligibility:"大会趣旨に賛同いただける少年サッカーチーム。\n選手は健康で保護者の同意を得ており、スポーツ安全協会傷害保険に加入している事。",
+  system:"（１） 予選リーグ\n各カテゴリの６チームを３チームずつの２つのブロックに分けて総当り戦を行い、\n１位～３位を決定する。\n勝ち点は、勝ちに３点、引き分けに１点のポイントを与える。\n予選リーグの順位は、勝ち点、得失点差、総得点、当該チームの対戦結果の順で決定する。\n上記にても順位が決まらない場合はコイントスにより順位を決定する。\n（２） 順位決定戦\n予選リーグで決定した順位同士の対戦を行う。\n同点時はＰＫ戦（サドンデス）にて順位を決定する。",
+  method:()=>"８人制、小ゴールとし、ロスタイムは無し。\n"+[0,1].map(i=>catName(i)+"は"+fmtOf(info(i?"time2":"time1"))[1]).join("\n")+"\n時間厳守のために、試合開始５分前にはベンチ後ろ側に準備してください。\nまた、ハーフタイムの時間も厳守でお願いいたします。\n試合は、日本サッカー協会競技規則に準じて行う。選手交代は自由な交代とする。",
+  referee:"各試合、相互審でお願いします。\n審判服は不要です。\n前半の審判をされる指導者は、試合前に大会本部まで記録カードを取りに来て下さい。\n※ご協力のほどよろしくお願い致します。",
+  award:"各カテゴリの優勝、準優勝チームに盾を授与する。",
+  operation:"雨天等で中止する場合は、午前７時に各チーム代表に連絡いたします。",
+  notice:"周辺道路への駐車はご遠慮ください。【厳守の事】\nグランド内の喫煙は禁止です。適切な喫煙場所にてお願い致します。灰皿は持参の事。\nグランド外にボールが出ないように指導者が直接指導ください。\nアスファルトでのボール使用は禁止です。\n競技中におきた事故、及び傷病については、主催者は応急措置のみを行い\n他の一切の責任を負いません（自動車等の事故を含む）。\n発生したごみは各チームが責任を持って持ち帰ってくださるようお願いします。"};
 /* 8チーム×2カテゴリの初期値 */
 const DEF8={name:"ＧＰウィンターカップ",cat:"U-12",cat2:"U-10",host1:"五條フットボールクラブ",host2:"牧の葉",sponsor:"",coop1:"Ｆ．Ｃ．Ｐａｓｉｏｎ",coop2:"",date1:"2026-02-23",venue:"ベストラインフィールド(上野公園)",fee:"5000",contactOrg:"牧の葉",start1:"09:00",time1:"15分-3分-15分",time2:"12分-3分-12分",
   eligibility:"大会趣旨に賛同いただける少年サッカーチーム。\n選手は健康で保護者の同意を得ており、スポーツ安全協会傷害保険に加入している事。",
@@ -434,6 +463,7 @@ function info(k){const i=config.info||{};
   if(oneDay()&&k==="date2")return "";if(i[k]!=null)return i[k];if(k==="name"&&config.title)return config.title;
   const who={contactName:"contactOrg",contactPhone:"contactOrg",contact2Name:"contact2Org",contact2Phone:"contact2Org"}[k];
   if(who){const o=findOrg(info(who));return o?(k.endsWith("Name")?o.rep:o.phone):""}
+  if(is6()&&k in DEF6){const d=DEF6[k];return typeof d==="function"?d():d}
   if(is8()&&k in DEF8){const d=DEF8[k];return typeof d==="function"?d():d}
   if(is12()&&k in DEF12){const d=DEF12[k];return typeof d==="function"?d():d}
   if(is24()&&k in DEF24){const d=DEF24[k];return typeof d==="function"?d():d}
@@ -468,6 +498,13 @@ const ground=(day,q)=>info("day"+(oneDay()?1:day)+"abcd"[q])||(venueName(is1()?0
 const matchId=(day,q,k)=>{if(day===1)return leagueId(q,k);const n=daySlots(q)[k];return n?"T"+n:"R"+q+"-"+k};
 const minutes=v=>{const [h,m]=v.split(":").map(Number);return h*60+m};
 function timeOf(day,g,k){
+  if(is6()){
+    /* 予選6試合のあとに順位決定戦3試合。前の試合のカテゴリーの長さだけ進める */
+    const list=[...courtMatches(g).map((m,i)=>[leagueId(g,i),i%2]),...daySlots(g).map(n=>["T"+n,cat6(n)])],at=day===1?k:6+k;
+    let t=minutes(info("start1")||DEF.start1);
+    for(let i=0;i<=at;i++){const v=(config.times||{})[list[i][0]];if(v)t=minutes(v);else if(i)t+=fmtOf(info(list[i-1][1]?"time2":"time1"))[0]}
+    return Math.floor(t/60)%24+":"+String(t%60).padStart(2,"0");
+  }
   if(is8()){
     /* 前の試合のカテゴリーの長さだけ進める */
     let t=minutes(info("start1")||DEF.start1);const slots=daySlots(g);
@@ -512,7 +549,7 @@ function venueFields(suf="",title="会場"){
 const block=(title,...rows)=>$("section",{},$("h2",{textContent:title}),$("div",{className:"form"},...rows.flat(Infinity)));
 const needChoice=()=>!window.VIEWER&&loaded&&config.format==null&&!config.teams&&!config.blankTeams&&!hasScores()&&!Object.keys(config.info||{}).some(k=>!k.startsWith("contact"));
 const modeKey=()=>needChoice()?"choose":String(fmt());
-const FORMAT_LIST=[[12,"12チーム用","4つの組（3チームずつ）・1日で終了・順位ごとに3つのトーナメント"],[16,"16チーム用","4つの組・会場1か所・2日目は2つのトーナメント"],[243,"24チーム用（3コート）","6つの組・会場2か所（2面と1面）・2日目は3つのトーナメント"],[244,"24チーム用（4コート）","6つの組・会場2か所（2面ずつ）・2日目は3つのトーナメント"],[82,"8チーム×2カテゴリ用","2つのカテゴリー（8チームずつ）・会場1か所（2面）・1日のトーナメント・敢闘賞は5位"],[32,"32チーム用（2会場）","8つの組・会場2か所（2面ずつ）・2日目は4つのトーナメント"],[321,"32チーム用（1会場）","8つの組・会場1か所（4面）・2日目は4つのトーナメント"]];
+const FORMAT_LIST=[[12,"12チーム用","4つの組（3チームずつ）・1日で終了・順位ごとに3つのトーナメント"],[16,"16チーム用","4つの組・会場1か所・2日目は2つのトーナメント"],[243,"24チーム用（3コート）","6つの組・会場2か所（2面と1面）・2日目は3つのトーナメント"],[244,"24チーム用（4コート）","6つの組・会場2か所（2面ずつ）・2日目は3つのトーナメント"],[62,"6チーム×2カテゴリ用","2つのカテゴリー（6チームずつ）・会場1か所（2面）・1日で予選リーグと順位決定戦"],[82,"8チーム×2カテゴリ用","2つのカテゴリー（8チームずつ）・会場1か所（2面）・1日のトーナメント・敢闘賞は5位"],[32,"32チーム用（2会場）","8つの組・会場2か所（2面ずつ）・2日目は4つのトーナメント"],[321,"32チーム用（1会場）","8つの組・会場1か所（4面）・2日目は4つのトーナメント"]];
 function setFormat(n){
   /* 問い合わせ先を選んでいないときは、前の形式の担当者名を残さない（団体の初期値が形式で違うため） */
   const i={...config.info};if(i.contactOrg==null){delete i.contactName;delete i.contactPhone}
@@ -547,7 +584,7 @@ function gradeOf(name){const x=lists.cats.find(x=>x.name===name);return x?x.grad
 function syncMaster(){
   if(window.VIEWER||!loaded||!listsReady||needChoice())return;
   const formats=Object.fromEntries([info("time1"),info("time2")].filter(n=>n&&JSON.stringify(fmtOf(n))!==JSON.stringify(FORMATS[n])).map(n=>[n,fmtOf(n)]));
-  const grades=Object.fromEntries((is8()?[info("cat"),info("cat2")]:[info("cat")]).filter(n=>n&&gradeOf(n)!==CATS[n]).map(n=>[n,gradeOf(n)]));
+  const grades=Object.fromEntries((two()?[info("cat"),info("cat2")]:[info("cat")]).filter(n=>n&&gradeOf(n)!==CATS[n]).map(n=>[n,gradeOf(n)]));
   const same=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
   if(same(formats,config.formats||{})&&same(grades,config.grades||{}))return;
   config={...config,formats,grades};persist("settings/main",()=>config);
@@ -573,7 +610,7 @@ function sheetView(v){
   const courtFields=day=>courts().map(q=>field("day"+day+"abcd"[q],(is12()?"":day+"日目")+"会場 "+(wide?courtName(q):courtName(q)+"面"),{ph:()=>ground(day,q)}));
   const one=oneDay();
   v.append($("h2",{textContent:"大会の形式"}),...formatButtons(fmt()),$("div",{className:"meta",textContent:"ここに入力した内容が、大会要項・予選リーグ・トーナメントの各ページに反映されます。"}),
-    block("大会",field("name","大会名"),field("cat",is8()?"カテゴリー 1":"カテゴリー",{options:catNames()}),is8()?field("cat2","カテゴリー 2",{options:catNames()}):[],field("host1","主催 1",{options:orgs}),field("host2","主催 2",{options:orgs}),field("sponsor","協賛",{options:["",...sponsorNames()]}),field("coop1","協力 1",{options:orgs}),field("coop2","協力 2",{options:orgs}),
+    block("大会",field("name","大会名"),field("cat",two()?"カテゴリー 1":"カテゴリー",{options:catNames()}),two()?field("cat2","カテゴリー 2",{options:catNames()}):[],field("host1","主催 1",{options:orgs}),field("host2","主催 2",{options:orgs}),field("sponsor","協賛",{options:["",...sponsorNames()]}),field("coop1","協力 1",{options:orgs}),field("coop2","協力 2",{options:orgs}),
       [$("span"),$("div",{className:"meta",textContent:"団体・協賛・会場・試合時間・カテゴリーの追加や修正は、「データベース」でできます。"})]),
     block("日時と会場",field("date1",one?"開催日":"1日目",{type:"date"}),one?[]:field("date2","2日目",{type:"date"}),
       ...venueSufs().flatMap((suf,i)=>{const t=(one?"":"1日目の")+"会場"+(wide?i+1:"");return [...venueFields(suf,t),field("address"+suf,t+"の住所（空欄は自動）",{ph:()=>address(suf)})]}),
@@ -588,20 +625,20 @@ function sheetView(v){
     ...(is32()&&!is1()?[block("2日目の順位と会場",ranks,[1,2,3,4].map(r=>field("tour"+r,r+"位のトーナメント名",{value:()=>tourName(r)})),
       [$("span"),$("div",{className:"meta",textContent:"会場1には会場1A・1Bで選んだ2つの表、会場2には会場2A・2Bで選んだ2つの表が入ります。試合はA面・B面に分かれます。順位は点数を入れる前に決めてください。"})])]:[]),
     ...(is12()?[block("順位トーナメント名",[1,2,3].map(r=>field("tour"+r,r+"位のトーナメント名",{value:()=>tourName(r)})))]:[]),
-    is8()?block("時間",field("start1","開始時間",{type:"time"}),...[0,1].map(i=>{const r=field(i?"time2":"time1","カテゴリー "+(i+1)+" の試合時間",{options:times});updaters.push(()=>{r[0].textContent=catName(i)+" の試合時間"});return r})):
+    two()?block("時間",field("start1","開始時間",{type:"time"}),...[0,1].map(i=>{const r=field(i?"time2":"time1","カテゴリー "+(i+1)+" の試合時間",{options:times});updaters.push(()=>{r[0].textContent=catName(i)+" の試合時間"});return r})):
     one?block("時間",field("start1","開始時間",{type:"time"}),field("time1","予選リーグ 試合時間",{options:times}),field("time2","順位戦 試合時間",{options:times}),field("lunch","昼休憩（予選のあと）",{options:["","30分","45分"]})):
     block("時間",field("start1","1日目 開始時間",{type:"time"}),field("time1","1日目 試合時間",{options:times}),field("start2","2日目 開始時間",{type:"time"}),field("time2","2日目 試合時間",{options:times})),
     block("参加費と問い合わせ先",field("fee","参加費（円）",{type:"number"}),field("contactOrg","問い合わせ先",{options:orgs}),field("contactName","担当者"),field("contactPhone","電話番号",{type:"tel"}),
       ...(is24()?[field("contact2Org","問い合わせ先 2",{options:orgs}),field("contact2Name","担当者 2"),field("contact2Phone","電話番号 2",{type:"tel"})]:[])));
   const teamRows=[...G()].flatMap(g=>{
-    const inputs=ranksList().map(n=>n-1).map(i=>{const inp=$("input",{type:"text",id:"team"+g+i,maxLength:20});inp.setAttribute("aria-label",(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g+" "+(i+1));inp.setAttribute("list","dl-short");
+    const inputs=ranksList().map(n=>n-1).map(i=>{const inp=$("input",{type:"text",id:"team"+g+i,maxLength:20});inp.setAttribute("aria-label",is6()?groupName(g)+" "+(i+1):(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g+" "+(i+1));inp.setAttribute("list","dl-short");
       inp.onchange=()=>{const t={...config.teams};for(const x of G())t[x]=[...teams(x)];t[g][i]=inp.value.trim()||(config.blankTeams?"":defTeams()[g][i]);setConfig({teams:t})};
       updaters.push(()=>{if(document.activeElement!==inp)inp.value=teams(g)?.[i]??""});return inp});
     const four=$("div",{className:"four"},...inputs);if(size()===3)four.style.gridTemplateColumns="repeat(3,minmax(0,1fr))";
-    return [$("label",{textContent:(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g}),four]});
+    return [$("label",{textContent:is6()?groupName(g):(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g}),four]});
   v.append(block("参加チーム",teamRows),teamOptions("dl-short"));
   const d=$("details",{className:"more"},$("summary",{textContent:"要項の文章を編集"}),$("div",{className:"form"},...[["purpose","大会趣旨",4],["eligibility","参加資格",4],["system","試合方式",10],["method","競技方法",5],["referee","審判",5],["award","表彰",2],["operation","大会運営",3],["notice","お願いと注意事項",8],["shop","協賛の案内",3]].flatMap(([k,l,n])=>field(k,l,{area:n}))),
-    $("div",{className:"meta",textContent:is8()?"競技方法は、編集していなければ2つのカテゴリーの試合時間が自動で入ります。":"{学年} はカテゴリー、{試合時間} は"+(is12()?"予選リーグ":"1日目")+"の試合時間に置き換わります。"}));
+    $("div",{className:"meta",textContent:two()?"競技方法は、編集していなければ2つのカテゴリーの試合時間が自動で入ります。":"{学年} はカテゴリー、{試合時間} は"+(is12()?"予選リーグ":"1日目")+"の試合時間に置き換わります。"}));
   v.append(d);
 }
 function dateText(){
@@ -619,7 +656,7 @@ function outline(){
   const join=(a,b)=>[info(a),info(b)].filter(Boolean).join(" ／ ");
   const row=(label,...c)=>$("div",{className:"yrow"},$("h3",{textContent:label}),$("div",{},...c));
   const text=s=>{const p=fill(s).split(/(\s+[／\/]\s+)/);return $("div",{className:"pre"},...(p.length>1?p.map((t,i)=>i%2?t:$("span",{className:"nw",textContent:t})):p))};
-  const tbl=$("table",{},...[...G()].map(g=>$("tr",{},$("th",{textContent:is8()?catName(g<"C"?0:1):"グループ"+g}),...teams(g).map(t=>$("td",{textContent:t})))));
+  const tbl=$("table",{},...[...G()].map(g=>$("tr",{},$("th",{textContent:two()?catName(g<"C"?0:1):"グループ"+g}),...teams(g).map(t=>$("td",{textContent:t})))));
   const contactText=()=>{
     const line=k=>[info(k+"Org"),info(k+"Name"),info(k+"Phone")].filter(Boolean).join("  /  ");
     const box=text(line("contact"));
@@ -652,7 +689,7 @@ const YCSS=`.youkou{--fg:#000;background:#fff;color:#000;max-width:760px;padding
 .youkou table{border-collapse:collapse;width:100%;font-size:12px}.youkou th,.youkou td{border:1px solid #888;padding:3px 6px;text-align:center;white-space:normal;color:#000}`;
 /* 大会要項をA4のPDFにする。紙面をcanvasに描き、画像としてPDFに収める */
 function drawPdf(root){
-  const W=794,PH=1123,M=38,CW=W-M*2,H=PH-M*2,LH=fmt()===16||is8()?18.2:16.6,LW=104,TX=M+LW+10,TW=W-M-TX;
+  const W=794,PH=1123,M=38,CW=W-M*2,H=PH-M*2,LH=fmt()===16||two()?18.2:16.6,LW=104,TX=M+LW+10,TW=W-M-TX;
   const font=(px,b)=>`${b?"bold ":""}${px}px "Hiragino Sans","Noto Sans JP",Meiryo,sans-serif`;
   const probe=document.createElement("canvas").getContext("2d");probe.font=font(13);
   const wrap=(s,w)=>s.split("\n").flatMap(line=>{const out=[];let cur="";for(const ch of line){if(cur&&probe.measureText(cur+ch).width>w&&!"、。）)」】．，".includes(ch)){out.push(cur);cur=ch}else cur+=ch}out.push(cur);return out});
@@ -676,7 +713,7 @@ function drawPdf(root){
   }
   const height=(list,lh,pad)=>list.reduce((n,b)=>n+b.h(lh,pad),0);
   /* 12チームはできるだけ1ページにする */
-  const limit=H/(is12()?.72:multi()||is1()?.8:.9);
+  const limit=H/(is12()||is6()?.72:multi()||is1()?.8:.9);
   let pages=[{list:blocks,lh:LH,pad:6}];
   if(height(blocks,LH,6)>limit){
     /* 入りきらないときは、まず行間を詰めて1ページに収める */
@@ -759,6 +796,7 @@ function sheet(a3,wide){
 /* 表の枠。列幅の配列から左端の位置を返す */
 function frame(p,x,y,widths,h){let cx=x;return widths.map(w=>{p.box(cx,y,w,h);const at=cx;cx+=w;return at})}
 function leaguePdf(){
+  if(is6())return [page6()];
   return [...[...Array(venueCount()).keys()].map(leaguePage),...(is24()?[rankPage()]:[])];
 }
 function leaguePage(v){
@@ -825,10 +863,65 @@ function bracketImage(b){
   return new Promise((ok,ng)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=ng;im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(svg))});
 }
 async function tournamentPdf(){
+  if(is6())return [page6()];
   const pages=[];
   /* 32チーム1会場はA3縦で4枚。勝ち上がり図2枚のあとに日程表2枚 */
   for(const part of is1()?["fig","sch"]:[""])for(let v=0;v<venueCount();v++)pages.push(await tournamentPage(v,part));
   return pages;
+}
+/* 6チーム×2カテゴリ: A3横1枚に、2面の対戦表（予選6試合＋順位決定戦3試合）と、ブロックごとの星取表 */
+function page6(){
+  const p=sheet(false,true),{g,T,box,line}=p,color=["#dbe8c4","#fcd9b6"];
+  const fill=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);g.fillStyle="#000"};
+  const [y0,m0,d0]=(info("date1")||"").split("-");
+  fill(30,8,1063,26,"#00b0f0");T((d0?`${y0}/${+m0}/${+d0}　`:"")+info("name")+" "+catName(0)+" & "+catName(1),561,21,{b:true,s:16,w:1040});
+  courts().forEach((q,side)=>{
+    const X=30+side*547,W=[34,46,40,232,104,60];
+    T("会場："+ground(1,q),X,56,{a:"left",b:true,w:280});
+    T([0,1].map(i=>catName(i)+" : "+info(i?"time2":"time1")).join(" / "),X+516,56,{a:"right",s:10});
+    let y=68;
+    frame(p,X,y,W,20).forEach((x,i)=>T(["","開始時間","カテゴリ","対 戦 カ ー ド","試 合 結 果","審 判"][i],x+W[i]/2,y+10,{s:10,w:W[i]-2}));
+    y+=20;
+    const top=y,list=[...courtMatches(q).map((m,k)=>({day:1,k,m,cat:k%2,id:leagueId(q,k),no:k+1})),...daySlots(q).map((n,k)=>({day:2,k,n,cat:cat6(n),id:"T"+n,no:shownNo(n)}))];
+    list.forEach(it=>{
+      const pk=it.day===2,rh=pk?48:36,mid=y+18,r=results[it.id]||{};
+      fill(X,y,352,rh,color[it.cat]);
+      const [nx,tx,gx,cx,rx]=frame(p,X,y,W.slice(0,5),rh);
+      T(it.no,nx+17,y+rh/2,{s:17,b:true});T(timeOf(it.day,q,it.k),tx+23,y+rh/2);T(catName(it.cat),gx+20,y+rh/2,{s:10,w:36});
+      T("VS",cx+116,mid,{s:11});
+      if(!pk){const ns=[teams(it.m[0])[it.m[2]],teams(it.m[0])[it.m[3]]];T(ns[0],cx+56,mid,{w:96,s:13});T(ns[1],cx+176,mid,{w:96,s:13})}
+      else{
+        const m=match(it.n),src=sources(it.n);
+        src.forEach((s,i)=>T(seedLabel(s.g+s.r),cx+(i?216:16),mid,{s:9}));
+        m.teams.forEach((t,i)=>{if(t.ok)T(t.name,cx+(i?166:66),mid,{w:74,s:13})});
+        T(kind6(it.n),cx+116,y+39,{s:10});
+      }
+      box(rx+28,y,16,36,"#dde8f2");box(rx+60,y,16,36,"#dde8f2");line(rx+28,mid,rx+76,mid);
+      T(r.h??"",rx+14,mid,{s:16});T(r.a??"",rx+90,mid,{s:16});
+      [["h1","a1",mid-9],["h2","a2",mid+9]].forEach(([h,a,yy])=>{T(r[h]??"",rx+36,yy,{s:11});T("－",rx+52,yy,{s:10});T(r[a]??"",rx+68,yy,{s:11})});
+      if(pk){line(rx,y+36,rx+104,y+36);T(r.ph??"",rx+24,y+42.5,{s:10});T("PK",rx+52,y+42.5,{s:10});T(r.pa??"",rx+80,y+42.5,{s:10})}
+      y+=rh;
+    });
+    box(X+456,top,60,y-top);T("前半：左側",X+486,(top+y)/2-14,{s:10});T("後半：右側",X+486,(top+y)/2+14,{s:10});
+  });
+  T("対戦表",30,464,{a:"left",b:true,s:13});
+  [0,1].forEach(cat=>["A","B","C","D"].slice(cat*2,cat*2+2).forEach((grp,side)=>{
+    const X=30+side*547,WW=[16,80,72,72,72,32,32,32,36,32],ranks=finalRanks(cat);let y=476+cat*134;
+    fill(X,y,516,18,color[cat]);T(catName(cat),X+6,y+9,{a:"left",b:true,s:12});y+=18;
+    const {rows}=standings(grp),hx=frame(p,X,y,[96,...WW.slice(2)],24);
+    [blockLetter(grp)+"ブロック",...rows.map(r=>r.name),"勝点","得点","失点","得失点","順位"].forEach((t,i)=>{const w=i?WW[i+1]:96;T(t,hx[i]+w/2,y+12,{w:w-4,s:11})});
+    box(X+480,y,36,24);T("最終順位",X+498,y+12,{s:9,w:34});y+=24;
+    rows.forEach((r,i)=>{
+      const xs=frame(p,X,y,WW,26),mid=y+13;
+      T(i+1,xs[0]+8,mid,{s:11});T(r.name,xs[1]+40,mid,{w:76,s:11});
+      rows.forEach((o,j)=>{const x=xs[2+j],v=r.vs[o.i];if(o===r)line(x,y,x+72,y+26);else if(v)T(`${v.f} ${v.pt===3?"○":v.pt===1?"△":"●"} ${v.a}`,x+36,mid,{w:68,s:12})});
+      [r.p,r.gf,r.ga,r.gf-r.ga,r.n?r.rank:""].forEach((t,j)=>T(t,xs[5+j]+WW[5+j]/2,mid,{s:11}));
+      const last=r.name?ranks.indexOf(r.name)+1:0;
+      box(X+480,y,36,26);T(last||"",X+498,mid,{s:13,b:true});
+      y+=26;
+    });
+  }));
+  return p.image();
 }
 /* 8チーム×2カテゴリ: A3横の左右に、カテゴリーごとの勝ち上がり図と、コートごとの日程 */
 async function page8(){
@@ -918,7 +1011,7 @@ function pdfButton(filename,make,label="このページをPDFで保存"){
   return $("div",{style:"margin:8px 0"},b,msg);
 }
 const outlinePages=()=>drawPdf($("div",{},outline()));
-const matchPages=async()=>[...(is8()?[]:leaguePdf()),...await tournamentPdf()];
+const matchPages=async()=>[...(two()?[]:leaguePdf()),...await tournamentPdf()];
 /* 保存名: 【見出し】月.日-日 大会名 カテゴリー */
 function pdfName(title){
   const [a,b]=["date1","date2"].map(k=>(info(k)||"").split("-"));
@@ -933,6 +1026,7 @@ function cardsPdf(day){
       return slots.flatMap((x,k)=>{
         if(!x)return [];
         const m=day===1?x:null;
+        if(is6()){const cat=m?k%2:cat6(x);return [{label:`会場${courtName(q)}　第${m?k+1:shownNo(x)}試合　${timeOf(day,q,k)}　${catName(cat)}`+(m?"":" "+kind6(x)),cup:info("name")+" "+catName(cat),teams:m?[teams(m[0])[m[2]],teams(m[0])[m[3]]]:["",""]}]}
         if(is8()){const t=match(x);return [{label:`会場${courtName(q)}　第${k+1}試合　${timeOf(2,q,k)}　${catName(cat8(x))} ${c(x)}`,cup:info("name")+" "+catName(cat8(x)),teams:firstOf(x)?t.teams.map(y=>y.ok?y.name:""):["",""]}]}
         return [{label:`会場${courtName(q)}${surface(q)}　第${is12()?(day===1?matchNo(slots,q,k):shownNo(x)):gameNo(slots,k)}試合　${timeOf(day,q,k)}`+(day===2&&!is12()?"　"+(is1()?shortName(kindOf(x)):"")+c(x):""),teams:m?[teams(m[0])[m[2]],teams(m[0])[m[3]]]:["",""]}];
       });
@@ -993,10 +1087,10 @@ function cardBack(){
 }
 function bulkButtons(){
   return $("div",{style:"display:flex;flex-wrap:wrap;gap:0 8px;border-bottom:1px solid var(--line);margin-bottom:8px"},
-    pdfButton(()=>pdfName("大会要項&組合せ"),async()=>[...outlinePages(),...await matchPages()],is8()?"全ページをPDFで保存（要項・トーナメント）":"全ページをPDFで保存（要項・リーグ・トーナメント）"),
-    ...(is8()?[]:[pdfButton(()=>pdfName(is12()?"予選結果&順位戦組合せ":"1日目結果&2日目組合せ"),matchPages,`リーグとトーナメントの${2*venueCount()+(is24()?1:0)+(is1()?2:0)}ページをPDFで保存`)]),
+    pdfButton(()=>pdfName("大会要項&組合せ"),async()=>[...outlinePages(),...await matchPages()],is6()?"全ページをPDFで保存（要項・対戦表）":is8()?"全ページをPDFで保存（要項・トーナメント）":"全ページをPDFで保存（要項・リーグ・トーナメント）"),
+    ...(two()?[]:[pdfButton(()=>pdfName(is12()?"予選結果&順位戦組合せ":"1日目結果&2日目組合せ"),matchPages,`リーグとトーナメントの${2*venueCount()+(is24()?1:0)+(is1()?2:0)}ページをPDFで保存`)]),
     ...(window.VIEWER?[]:[$("div",{style:"flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 8px"},
-      ...(is8()?[pdfButton("審判カード.pdf",()=>cardsPdf(2),"審判カードをPDFで保存")]:[1,2].map(day=>pdfButton(()=>is12()?["予選リーグ","順位戦"][day-1]+"審判カード.pdf":`${day}日目審判カード.pdf`,()=>cardsPdf(day),is12()?["予選リーグ","順位戦"][day-1]+"の審判カードをPDFで保存":`${day}日目の審判カードをPDFで保存`))))]));
+      ...(is8()?[pdfButton("審判カード.pdf",()=>cardsPdf(2),"審判カードをPDFで保存")]:[1,2].map(day=>pdfButton(()=>is6()?["予選リーグ","順位決定戦"][day-1]+"審判カード.pdf":is12()?["予選リーグ","順位戦"][day-1]+"審判カード.pdf":`${day}日目審判カード.pdf`,()=>cardsPdf(day),is6()?["予選リーグ","順位決定戦"][day-1]+"の審判カードをPDFで保存":is12()?["予選リーグ","順位戦"][day-1]+"の審判カードをPDFで保存":`${day}日目の審判カードをPDFで保存`))))]));
 }
 /* 2日目の初戦の組み合わせを手動で入れ替える */
 const codes=n=>sources(n).map(s=>s.g+s.r);
@@ -1006,10 +1100,10 @@ function timeEditor(day){
   const set=(id,v)=>{const t={...config.times};if(v)t[id]=v;else delete t[id];setConfig({times:Object.keys(t).length?t:null})};
   const grids=[...Array(venueCount()).keys()].map(v=>{
     const cols=courtsOf(v),slots=cols.map(q=>day===1?courtMatches(q):daySlots(q));
-    const cells=slots[0].map((first,k)=>[$("span",{textContent:is8()?`第${k+1}試合 ${catName(cat8(first))}`:first?(is12()?`第${(day===1?0:12)+k+1}・${(day===1?6:18)+k+1}試合`:`第${gameNo(slots[0],k)}試合`):"休憩"}),...cols.map(q=>{
+    const cells=slots[0].map((first,k)=>[$("span",{textContent:is6()?(day===1?`第${k+1}試合 ${catName(k%2)}`:`第${k+7}試合`):is8()?`第${k+1}試合 ${catName(cat8(first))}`:first?(is12()?`第${(day===1?0:12)+k+1}・${(day===1?6:18)+k+1}試合`:`第${gameNo(slots[0],k)}試合`):"休憩"}),...cols.map(q=>{
       if(!first)return $("span");
       const id=matchId(day,q,k),inp=$("input",{type:"time"});
-      inp.setAttribute("aria-label",`会場${courtName(q)} 第${is12()?(day===1?0:12)+q*6+k+1:gameNo(slots[0],k)}試合の開始時間`);inp.onchange=()=>set(id,inp.value);
+      inp.setAttribute("aria-label",`会場${courtName(q)} 第${is6()?(day===1?0:6)+k+1:is12()?(day===1?0:12)+q*6+k+1:gameNo(slots[0],k)}試合の開始時間`);inp.onchange=()=>set(id,inp.value);
       inputs.push([inp,id,q,k]);return inp;
     })]).flat();
     const grid=$("div",{className:"timegrid"},$("span"),...cols.map(q=>$("b",{textContent:ground(day,q)})),...cells);
@@ -1039,11 +1133,11 @@ function drawEditor(){
   };
   const rows=drawMatches().flatMap(n=>{
     const pair=[0,1].map(i=>{
-      const s=$("select",{},...(is24()?[..."1234"].flatMap(p=>[1,2,3,4,5,6].map(r=>p+r)):[...(is8()?cat8(n)?"CD":"AB":G())].flatMap(g=>ranksList().map(r=>g+r))).map(value=>$("option",{value})));
-      s.setAttribute("aria-label",(is8()?catName(cat8(n))+" ":is1()?shortName(kindOf(n))+" ":multi()?"会場"+(n>24?2:1)+" ":"")+c(n)+(i?" 右":" 左"));s.onchange=()=>{const v=s.value;s.blur();change(n,i,v)};
+      const s=$("select",{},...(is24()?[..."1234"].flatMap(p=>[1,2,3,4,5,6].map(r=>p+r)):[...(two()?catOf(n)?"CD":"AB":G())].flatMap(g=>ranksList().map(r=>g+r))).map(value=>$("option",{value})));
+      s.setAttribute("aria-label",(is6()?catName(cat6(n))+" "+kind6(n)+" ":is8()?catName(cat8(n))+" ":is1()?shortName(kindOf(n))+" ":multi()?"会場"+(n>24?2:1)+" ":"")+(is6()?"":c(n))+(i?" 右":" 左"));s.onchange=()=>{const v=s.value;s.blur();change(n,i,v)};
       selects.push([s,n,i]);return s;
     });
-    return [...(is8()&&(n===3||n===1)?[$("b",{className:"wideRow",textContent:catName(cat8(n))})]:[]),...(is1()&&n%12===1?[$("b",{className:"wideRow",textContent:tourName(kindOf(n)+1)})]:multi()&&n%24===1?[$("b",{className:"wideRow",textContent:"会場"+(n>24?2:1)})]:[]),$("span",{textContent:c(n)}),pair[0],$("span",{textContent:"VS"}),pair[1]];
+    return [...(is8()&&(n===3||n===1)||is6()&&(n===9||n===33)?[$("b",{className:"wideRow",textContent:catName(catOf(n))})]:[]),...(is1()&&n%12===1?[$("b",{className:"wideRow",textContent:tourName(kindOf(n)+1)})]:multi()&&n%24===1?[$("b",{className:"wideRow",textContent:"会場"+(n>24?2:1)})]:[]),$("span",{textContent:is6()?kind6(n):c(n)}),pair[0],$("span",{textContent:"VS"}),pair[1]];
   });
   const reset=$("button",{textContent:"自動の組み合わせに戻す",onclick:()=>setConfig({draw:null})}),note=$("div",{className:"note"});
   updaters.push(()=>{
@@ -1345,6 +1439,17 @@ function crossTable(place){
   });
   return box;
 }
+/* 6チーム×2カテゴリの最終順位 */
+function finalTable(i){
+  const box=$("div");
+  updaters.push(()=>{
+    const names=finalRanks(i);
+    box.replaceChildren($("div",{className:"scroll"},$("table",{className:"standings",style:"width:auto"},$("colgroup",{},...[80,170].map(w=>$("col",{style:`width:${w}px`}))),
+      $("tbody",{},$("tr",{},$("th",{textContent:catName(i)}),$("th",{textContent:"チーム名"})),...["優勝","準優勝","3位","4位","5位","6位"].map((t,k)=>$("tr",{},$("td",{textContent:t}),nameCell(names[k]||"－")))))));
+    fit(box);
+  });
+  return box;
+}
 /* 休憩の枠 */
 function restRow(day,q,k){
   const el=$("div",{className:"meta rest"});
@@ -1360,7 +1465,7 @@ const dayBefore=v=>{const d=new Date(v+"T00:00:00Z");d.setUTCDate(d.getUTCDate()
 const hasScores=()=>Object.keys(results).some(k=>!k.startsWith("news"));
 let newsDay=today();setInterval(()=>{if(today()!==newsDay){newsDay=today();refresh()}},30000);
 function newsBox(day){
-  const key="news"+day,name=day===1?"予選リーグ":is12()?"順位トーナメント":"トーナメント";
+  const key="news"+day,name=day===1?"予選リーグ":is6()?"順位決定戦":is12()?"順位トーナメント":"トーナメント";
   const date=()=>info(day===2&&!oneDay()?"date2":"date1");
   const md=v=>{const [,m,d]=v.split("-").map(Number);return m+"月"+d+"日"};
   const body=$("div",{className:"newsbody"}),when=$("div",{className:"newswhen"}),only=$("div",{className:"newsonly",hidden:true});
@@ -1391,8 +1496,8 @@ function newsBox(day){
 }
 function views(){
   for(const t of document.getElementById("tabs").children){
-    if(t.dataset.k==="league")t.textContent=is12()?"予選リーグ":TABS.league;
-    if(t.dataset.k==="tournament")t.textContent=is12()?"順位トーナメント":is8()?"トーナメント":TABS.tournament;
+    if(t.dataset.k==="league")t.textContent=is12()||is6()?"予選リーグ":TABS.league;
+    if(t.dataset.k==="tournament")t.textContent=is6()?"順位決定戦":is12()?"順位トーナメント":is8()?"トーナメント":TABS.tournament;
     if(t.dataset.k==="league")t.hidden=is8();
   }
   if(is8()&&tab==="league"){tab="tournament";for(const t of document.getElementById("tabs").children)t.setAttribute("aria-selected",t.dataset.k===tab)}
@@ -1407,26 +1512,27 @@ function views(){
   if(tab==="league"||tab==="tournament")v.append(newsBox(tab==="league"?1:2));
   if(tab!=="database")if(!window.VIEWER)v.append(bulkButtons());
   if(tab==="league"){
-    v.append(pdfButton("予選リーグ.pdf",leaguePdf));
+    v.append(is6()?pdfButton("対戦表.pdf",leaguePdf,"対戦表をPDFで保存（予選と順位決定戦で1ページ）"):pdfButton("予選リーグ.pdf",leaguePdf));
     if(!window.VIEWER)v.append(timeEditor(1));
-    v.append($("div",{className:"meta",textContent:info("time1")+"　審判は前半：左側、後半：右側"}));
+    v.append($("div",{className:"meta",textContent:(is6()?"試合時間　"+[0,1].map(i=>catName(i)+" "+info(i?"time2":"time1")).join(" ／ "):info("time1"))+"　審判は前半：左側、後半：右側"}));
     for(let i=0;i<venueCount();i++){
       v.append($("div",{className:"cols"},...courtsOf(i).map(q=>{const list=courtMatches(q);return $("div",{},$("h2",{textContent:ground(1,q)}),
-        ...list.map((m,k)=>m?card(leagueId(q,k),()=>`${matchNo(list,q,k)}　${timeOf(1,q,k)}　グループ${m[0]}`,()=>[teams(m[0])[m[2]],teams(m[0])[m[3]]]):restRow(1,q,k)))})));
+        ...list.map((m,k)=>m?card(leagueId(q,k),()=>`${matchNo(list,q,k)}　${timeOf(1,q,k)}　${groupName(m[0])}`,()=>[teams(m[0])[m[2]],teams(m[0])[m[3]]]):restRow(1,q,k)))})));
     }
     v.append($("h2",{textContent:"順位表"}),$("div",{className:"tables"},...[...G()].map(groupTable)));
     if(is24())v.append($("h2",{textContent:"順位ごとの順位（2日目の組み合わせ）"}),$("div",{className:"tables"},...[1,2,3,4].map(crossTable)));
   }else if(tab==="tournament"){
-    v.append(pdfButton("トーナメント.pdf",tournamentPdf));
+    v.append(is6()?pdfButton("対戦表.pdf",tournamentPdf,"対戦表をPDFで保存（予選と順位決定戦で1ページ）"):pdfButton("トーナメント.pdf",tournamentPdf));
     if(is12())v.append($("div",{className:"meta",textContent:"試合時間　"+info("time2")}));
-    if(is8())v.append($("div",{className:"meta",textContent:"試合時間　"+[0,1].map(i=>catName(i)+" "+info(i?"time2":"time1")).join(" ／ ")+"　審判は前半：左側、後半：右側"}));
+    if(two())v.append($("div",{className:"meta",textContent:"試合時間　"+[0,1].map(i=>catName(i)+" "+info(i?"time2":"time1")).join(" ／ ")+"　審判は前半：左側、後半：右側"}));
     if(!window.VIEWER)v.append(timeEditor(2),drawEditor());
+    if(is6())v.append($("h2",{textContent:"最終順位"}),$("div",{className:"tables"},...[0,1].map(finalTable)));
     /* 32チーム1会場は、1つのコートに複数のトーナメントが入るので、先に4つの表を並べる */
     if(is1())for(const i of [0,1])for(const br of bracketsOf(i))v.append($("h2",{textContent:br.title}),diagram(br));
     for(let i=0;i<venueCount();i++){
       if(!is1())for(const br of bracketsOf(i))v.append($("h2",{textContent:br.title+(multi()?"（会場"+(i+1)+"）":"")}),diagram(br));
       v.append($("div",{className:"cols"},...courtsOf(i).map(q=>$("div",{},$("h2",{textContent:ground(2,q)}),
-        ...daySlots(q).map((n,k)=>n?card("T"+n,()=>[shownNo(n),timeOf(2,q,k)+(is8()?"　"+catName(cat8(n)):"")+(is1()?"　"+tourName(kindOf(n)+1):"")],()=>match(n).teams.map(x=>x.name),true):restRow(2,q,k))))));
+        ...daySlots(q).map((n,k)=>n?card("T"+n,()=>[shownNo(n),timeOf(2,q,k)+(is8()?"　"+catName(cat8(n)):"")+(is6()?"　"+catName(cat6(n))+" "+kind6(n):"")+(is1()?"　"+tourName(kindOf(n)+1):"")],()=>match(n).teams.map(x=>x.name),true):restRow(2,q,k))))));
     }
   }else if(tab==="database"){
     dbView(v);
