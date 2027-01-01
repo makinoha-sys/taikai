@@ -147,7 +147,7 @@ const THIRD={243:{29:"L25 L26",30:"W25 W26",31:"L27 L28",32:"W27 W28",33:"L29 L3
 /* 予選の順位が p のチーム6つを、組をまたいで並べる。同点は config.order["x"+p] で手動 */
 function crossRank(p){
   const all=[...G()].map(g=>({g,s:standings(g)}));
-  const rows=all.map(({g,s})=>{const r=s.sorted[p-1];return {g,name:r.name,p:r.p,gf:r.gf,ga:r.ga}});
+  const rows=all.map(({g,s})=>{const r=s.sorted[p-1];return {g,name:r.name,n:r.n,p:r.p,gf:r.gf,ga:r.ga}});
   const key=r=>[r.p,r.gf-r.ga,r.gf];
   const cmp=(x,y)=>{const a=key(x),b=key(y);for(let i=0;i<3;i++)if(a[i]!==b[i])return b[i]-a[i];return 0};
   const manual=(config.order||{})["x"+p]||{};
@@ -250,7 +250,7 @@ function groupTable(g){
     const {rows,done}=standings(g);
     const head=$("tr",{},$("th",{textContent:is6()?blockLetter(g)+"ブロック":"グループ"+g}),...rows.map(r=>nameCell(r.name)),...["勝点","得点","失点","得失点","順位"].map(t=>$("th",{textContent:t})));
     const body=rows.map(r=>{
-      let rank=$("td",{textContent:r.n?r.rank:"-"});
+      let rank=$("td",{textContent:r.n?r.rank:""});
       if(done&&r.tied&&!window.VIEWER){
         const s=$("select",{},...ranksList().map(n=>$("option",{value:n,textContent:n})));s.value=r.rank;s.setAttribute("aria-label",r.name+"の順位");
         s.onchange=()=>{const o=rows.map(x=>x.rank),old=r.rank,nv=Number(s.value);const j=o.indexOf(nv);o[r.i]=nv;if(j>=0)o[j]=old;s.blur();setConfig({order:{...config.order,[g]:o}})};
@@ -259,7 +259,7 @@ function groupTable(g){
       return $("tr",{},nameCell(r.name),...rows.map(o=>{
         if(o===r){const b=baseOf(r.name);return $("td",{className:"diag",title:b},$("span",{className:"fit",textContent:b}))}const v=r.vs[o.i];
         return $("td",{textContent:v?(v.pt===3?"○ ":v.pt===1?"△ ":"● ")+v.f+"－"+v.a:""})}),
-        ...[r.p,r.gf,r.ga,r.gf-r.ga].map(v=>$("td",{textContent:v})),rank);
+        ...[r.p,r.gf,r.ga,r.gf-r.ga].map(v=>$("td",{textContent:r.n?v:""})),rank);
     });
     box.replaceChildren($("div",{className:"scroll"},$("table",{className:"standings"},$("colgroup",{},...[136,...rows.map(()=>95),44,44,44,54,58].map(w=>$("col",{style:`width:${w}px`}))),$("tbody",{},head,...body))));
     fit(box);
@@ -834,7 +834,7 @@ function leaguePage(v){
         const xs=frame(p,X,ty,WW,24),mid=ty+12;
         T(i+1,xs[0]+9,mid,{s:11});T(r.name,xs[1]+40,mid,{w:76,s:11});
         rows.forEach((o,j)=>{const x=xs[2+j],v=r.vs[o.i];if(o===r){const b=baseOf(r.name);if(b){box(x,ty,cw,24,"#d4d4d4");T(b,x+cw/2,mid,{w:cw-4,s:11})}else line(x,ty,x+cw,ty+24)}else if(v)T(`${v.pt===3?"○":v.pt===1?"△":"●"} ${v.f} － ${v.a}`,x+cw/2,mid,{w:cw-4,s:11})});
-        [r.p,r.gf,r.ga,r.gf-r.ga,r.n?r.rank:""].forEach((t,j)=>T(t,xs[2+nt+j]+WW[2+nt+j]/2,mid,{s:11}));
+        [r.p,r.gf,r.ga,r.gf-r.ga,r.rank].forEach((t,j)=>T(r.n?t:"",xs[2+nt+j]+WW[2+nt+j]/2,mid,{s:11}));
         ty+=24;
       });
     });
@@ -917,7 +917,7 @@ function page6(){
       const xs=frame(p,X,y,WW,26),mid=y+13;
       T(i+1,xs[0]+8,mid,{s:11});T(r.name,xs[1]+40,mid,{w:76,s:11});
       rows.forEach((o,j)=>{const x=xs[2+j],v=r.vs[o.i];if(o===r)line(x,y,x+72,y+26);else if(v)T(`${v.f} ${v.pt===3?"○":v.pt===1?"△":"●"} ${v.a}`,x+36,mid,{w:68,s:12})});
-      [r.p,r.gf,r.ga,r.gf-r.ga,r.n?r.rank:""].forEach((t,j)=>T(t,xs[5+j]+WW[5+j]/2,mid,{s:11}));
+      [r.p,r.gf,r.ga,r.gf-r.ga,r.rank].forEach((t,j)=>T(r.n?t:"",xs[5+j]+WW[5+j]/2,mid,{s:11}));
       const last=r.name?ranks.indexOf(r.name)+1:0;
       box(X+480,y,36,26);T(last||"",X+498,mid,{s:13,b:true});
       y+=26;
@@ -1427,13 +1427,13 @@ function crossTable(place){
     const {sorted,done}=crossRank(place),any=[...G()].some(g=>standings(g).rows.some(r=>r.n));
     const head=$("tr",{},$("th",{textContent:"予選"+place+"位"}),...["組","勝点","得点","失点","得失点","順位"].map(t=>$("th",{textContent:t})));
     const body=[...sorted].sort((a,b)=>any?a.rank-b.rank:a.g.localeCompare(b.g)).map(r=>{
-      let rank=$("td",{textContent:any?r.rank:"-"});
+      let rank=$("td",{textContent:r.n?r.rank:""});
       if(done&&r.tied&&!window.VIEWER){
         const s=$("select",{},...[1,2,3,4,5,6].map(n=>$("option",{value:n,textContent:n})));s.value=r.rank;s.setAttribute("aria-label",r.name+"の順位");
         s.onchange=()=>{const o=Object.fromEntries(sorted.map(x=>[x.g,x.rank])),nv=Number(s.value),other=sorted.find(x=>x.rank===nv);if(other)o[other.g]=r.rank;o[r.g]=nv;s.blur();setConfig({order:{...config.order,["x"+place]:o}})};
         rank=$("td",{},s);
       }
-      return $("tr",{},nameCell(any?r.name:"-"),...[any?r.g:"-",r.p,r.gf,r.ga,r.gf-r.ga].map(v=>$("td",{textContent:v})),rank);
+      return $("tr",{},nameCell(any?r.name:""),...[any?r.g:"",...[r.p,r.gf,r.ga,r.gf-r.ga].map(v=>r.n?v:"")].map(v=>$("td",{textContent:v})),rank);
     });
     box.replaceChildren($("div",{className:"scroll"},$("table",{className:"standings"},$("colgroup",{},...[136,44,44,44,44,54,58].map(w=>$("col",{style:`width:${w}px`}))),$("tbody",{},head,...body))));
     fit(box);
