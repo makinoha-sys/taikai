@@ -631,11 +631,13 @@ function sheetView(v){
     block("参加費と問い合わせ先",field("fee","参加費（円）",{type:"number"}),field("contactOrg","問い合わせ先",{options:orgs}),field("contactName","担当者"),field("contactPhone","電話番号",{type:"tel"}),
       ...(is24()?[field("contact2Org","問い合わせ先 2",{options:orgs}),field("contact2Name","担当者 2"),field("contact2Phone","電話番号 2",{type:"tel"})]:[])));
   const teamRows=[...G()].flatMap(g=>{
-    const inputs=ranksList().map(n=>n-1).map(i=>{const inp=$("input",{type:"text",id:"team"+g+i,maxLength:20});inp.setAttribute("aria-label",is6()?groupName(g)+" "+(i+1):(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g+" "+(i+1));inp.setAttribute("list","dl-short");
+    /* カテゴリーを選び直したら、その場で見出しも変える */
+    const rowName=()=>is6()?groupName(g):(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g;
+    const inputs=ranksList().map(n=>n-1).map(i=>{const inp=$("input",{type:"text",id:"team"+g+i,maxLength:20});inp.setAttribute("list","dl-short");
       inp.onchange=()=>{const t={...config.teams};for(const x of G())t[x]=[...teams(x)];t[g][i]=inp.value.trim()||(config.blankTeams?"":defTeams()[g][i]);setConfig({teams:t})};
-      updaters.push(()=>{if(document.activeElement!==inp)inp.value=teams(g)?.[i]??""});return inp});
+      updaters.push(()=>{inp.setAttribute("aria-label",rowName()+" "+(i+1));if(document.activeElement!==inp)inp.value=teams(g)?.[i]??""});return inp});
     const four=$("div",{className:"four"},...inputs);if(size()===3)four.style.gridTemplateColumns="repeat(3,minmax(0,1fr))";
-    return [$("label",{textContent:is6()?groupName(g):(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g}),four]});
+    const head=$("label");updaters.push(()=>{head.textContent=rowName()});return [head,four]});
   v.append(block("参加チーム",teamRows),teamOptions("dl-short"));
   const d=$("details",{className:"more"},$("summary",{textContent:"要項の文章を編集"}),$("div",{className:"form"},...[["purpose","大会趣旨",4],["eligibility","参加資格",4],["system","試合方式",10],["method","競技方法",5],["referee","審判",5],["award","表彰",2],["operation","大会運営",3],["notice","お願いと注意事項",8],["shop","協賛の案内",3]].flatMap(([k,l,n])=>field(k,l,{area:n}))),
     $("div",{className:"meta",textContent:two()?"競技方法は、編集していなければ2つのカテゴリーの試合時間が自動で入ります。":"{学年} はカテゴリー、{試合時間} は"+(is12()?"予選リーグ":"1日目")+"の試合時間に置き換わります。"}));
