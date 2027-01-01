@@ -532,8 +532,8 @@ function formatButtons(current){
   return [$("div",{className:"formats"},...list),note];
 }
 /* あとから追加した団体・協賛・会場（全大会で共通。管理者だけが読み書き） */
-let lists={orgs:[],sponsors:[],venues:[],times:[],cats:[],hidden:{}},listsReady=false;
-function setLists(d){lists={orgs:d?.orgs||[],sponsors:d?.sponsors||[],venues:d?.venues||[],times:d?.times||[],cats:d?.cats||[],hidden:d?.hidden||{}};listsReady=true}
+let lists={orgs:[],sponsors:[],venues:[],times:[],cats:[],hidden:{},deletedAt:{}},listsReady=false;
+function setLists(d){lists={orgs:d?.orgs||[],sponsors:d?.sponsors||[],venues:d?.venues||[],times:d?.times||[],cats:d?.cats||[],hidden:d?.hidden||{},deletedAt:d?.deletedAt||{}};listsReady=true}
 const findOrg=n=>lists.orgs.find(x=>x.name===n)||orgList.find(x=>x.name===n);
 /* 最初からある項目は、削除すると選択欄に出さないだけにする（元に戻せる。使っている大会の表示は変わらない） */
 const kept=(key,builtin)=>builtin.filter(n=>!(lists.hidden[key]||[]).includes(n));
@@ -600,8 +600,8 @@ function sheetView(v){
     const four=$("div",{className:"four"},...inputs);if(size()===3)four.style.gridTemplateColumns="repeat(3,minmax(0,1fr))";
     return [$("label",{textContent:(is8()?catName(g<"C"?0:1)+" ":"")+"グループ"+g}),four]});
   v.append(block("参加チーム",teamRows),teamOptions("dl-short"));
-  const d=$("details",{className:"more"},$("summary",{textContent:"要項の文章を直す"}),$("div",{className:"form"},...[["purpose","大会趣旨",4],["eligibility","参加資格",4],["system","試合方式",10],["method","競技方法",5],["referee","審判",5],["award","表彰",2],["operation","大会運営",3],["notice","お願いと注意事項",8],["shop","協賛の案内",3]].flatMap(([k,l,n])=>field(k,l,{area:n}))),
-    $("div",{className:"meta",textContent:is8()?"競技方法は、直していなければ2つのカテゴリーの試合時間が自動で入ります。":"{学年} はカテゴリー、{試合時間} は"+(is12()?"予選リーグ":"1日目")+"の試合時間に置き換わります。"}));
+  const d=$("details",{className:"more"},$("summary",{textContent:"要項の文章を編集"}),$("div",{className:"form"},...[["purpose","大会趣旨",4],["eligibility","参加資格",4],["system","試合方式",10],["method","競技方法",5],["referee","審判",5],["award","表彰",2],["operation","大会運営",3],["notice","お願いと注意事項",8],["shop","協賛の案内",3]].flatMap(([k,l,n])=>field(k,l,{area:n}))),
+    $("div",{className:"meta",textContent:is8()?"競技方法は、編集していなければ2つのカテゴリーの試合時間が自動で入ります。":"{学年} はカテゴリー、{試合時間} は"+(is12()?"予選リーグ":"1日目")+"の試合時間に置き換わります。"}));
   v.append(d);
 }
 function dateText(){
@@ -1167,7 +1167,7 @@ function receiptView(v){
     updaters.push(()=>{check.checked=!rc().skip?.[name()];who.textContent=`${g}${i+1}　${name()}`;warn.hidden=!!findTeam(payee(name()))});
     return [$("label",{className:"who"},check,who),$("div",{},inp,warn)];
   });
-  v.append($("div",{className:"meta",textContent:"参加チームは入力シートから、宛名はチーム一覧の正式名から入ります。宛名はここで直せます。チェックを外すと出力しません。"}),$("div",{className:"rcteams"},...rows));
+  v.append($("div",{className:"meta",textContent:"参加チームは入力シートから、宛名はチーム一覧の正式名から入ります。宛名はここで編集できます。チェックを外すと出力しません。"}),$("div",{className:"rcteams"},...rows));
 
 }
 /* ===== データベース（全大会で共通。管理者だけが読み書き） ===== */
@@ -1197,6 +1197,15 @@ function dbApply(key,old,x){
   if(key==="cats")renamed(["cat","cat2"]);
   if(Object.keys(p).length)setInfo(p);
 }
+const UNDO_MS=24*60*60*1000;
+const dbStamp=(key,name)=>{lists={...lists,deletedAt:{...lists.deletedAt,[key]:{...lists.deletedAt[key],[name]:Date.now()}}}};
+/* 元に戻せる、最初からある項目。削除した時刻の記録がないもの（以前に削除したもの）は、今から数える */
+function dbRestorable(k,names){
+  const gone=(lists.hidden[k.key]||[]).filter(n=>k.builtin.includes(n)&&!names.includes(n));
+  const fresh=gone.filter(n=>!lists.deletedAt[k.key]?.[n]);
+  if(fresh.length&&listsReady){for(const n of fresh)dbStamp(k.key,n);persist("private/lists",()=>lists)}
+  return gone.filter(n=>Date.now()-(lists.deletedAt[k.key]?.[n]??Date.now())<UNDO_MS);
+}
 const dbSaveLists=()=>{persist("private/lists",()=>lists);views()};
 const dbSay=(key,t)=>{dbNote={[key]:t}};
 /* old は直す前の名前（追加のときは null）。失敗したときは理由を返す */
@@ -1208,14 +1217,14 @@ function dbPut(k,old,x){
   let arr=[...lists[k.key]];const at=arr.findIndex(y=>y.name===old);
   if(at>=0)arr.splice(at,1,...(plain?[]:[x]));else if(!plain)arr.push(x);
   const hidden=(lists.hidden[k.key]||[]).filter(n=>n!==x.name);
-  if(old&&old!==x.name&&k.builtin.includes(old))hidden.push(old);
+  if(old&&old!==x.name&&k.builtin.includes(old)){hidden.push(old);dbStamp(k.key,old)}
   lists={...lists,[k.key]:arr,hidden:{...lists.hidden,[k.key]:hidden}};
   dbApply(k.key,old??x.name,x);
   return "";
 }
 function dbRemove(k,name){
   const hidden=(lists.hidden[k.key]||[]).filter(n=>n!==name);
-  if(k.builtin.includes(name))hidden.push(name);
+  if(k.builtin.includes(name)){hidden.push(name);dbStamp(k.key,name)}
   lists={...lists,[k.key]:lists[k.key].filter(y=>y.name!==name),hidden:{...lists.hidden,[k.key]:hidden}};
 }
 /* 入力欄の組。draft に入力中の値を持つ */
@@ -1242,13 +1251,13 @@ function dbView(v){
         no.onclick=()=>{dbEdit=null;dbNote={};views()};
         return $("div",{className:"dbedit"},...dbForm(k,dbEdit.draft,"edit_"),$("div",{className:"newsbtns"},ok,no));
       }
-      const fix=$("button",{type:"button",textContent:"直す"}),del=$("button",{type:"button",textContent:"削除"});let sure=false;
-      fix.setAttribute("aria-label",n+"を直す");del.setAttribute("aria-label",n+"を削除");
+      const fix=$("button",{type:"button",textContent:"編集"}),del=$("button",{type:"button",textContent:"削除"});let sure=false;
+      fix.setAttribute("aria-label",n+"を編集");del.setAttribute("aria-label",n+"を削除");
       fix.onclick=()=>{dbEdit={key:k.key,old:n,draft:{...dbItem(k,n)}};dbNote={};views()};
       del.onclick=()=>{if(!sure){sure=true;del.textContent="本当に削除";return}dbRemove(k,n);dbEdit=null;dbSay(k.key,"「"+n+"」を削除しました。");dbSaveLists()};
       return $("div",{className:"listrow"},$("span",{textContent:n}),fix,del);
     });
-    const gone=(lists.hidden[k.key]||[]).filter(n=>k.builtin.includes(n)&&!names.includes(n));
+    const gone=dbRestorable(k,names);
     const restore=gone.map(n=>{const back=$("button",{type:"button",textContent:"元に戻す"});
       back.onclick=()=>{lists={...lists,hidden:{...lists.hidden,[k.key]:(lists.hidden[k.key]||[]).filter(y=>y!==n)}};dbNote={};dbSaveLists()};
       return $("div",{className:"listrow gone"},$("span",{textContent:n}),back)});
@@ -1256,7 +1265,7 @@ function dbView(v){
     const form=$("div",{className:"dbedit"},$("b",{textContent:"新しく追加"}),...dbForm(k,draft,"add_"),$("div",{className:"newsbtns"},add));
     add.onclick=()=>{const x=dbClean(k,draft),err=dbPut(k,null,x);if(err){note.textContent=err;return}dbSay(k.key,"「"+x.name+"」を追加しました。");dbSaveLists()};
     v.append(dbSection(k.key,k.title,names.length,note,...(rows.length?rows:[$("div",{className:"meta",textContent:"リストは空です。"})]),
-      ...(restore.length?[$("div",{className:"meta",textContent:"削除した項目"}),...restore]:[]),form));
+      ...(restore.length?[$("div",{className:"meta",textContent:"削除した項目（24時間は元に戻せます）"}),...restore]:[]),form));
   }
   v.append(dbSection("teams","チーム一覧",null,...teamBlock()));
 }
@@ -1269,7 +1278,7 @@ function teamBlock(){
     count.textContent=`チーム一覧（${teamdb.teams.length}チーム${q?"、該当 "+hit.length:""}）`;
     body.replaceChildren(...hit.map(t=>{
       if(teamEdit?.key===t.n)return editRow(t);
-      const fix=$("button",{type:"button",textContent:"直す"});fix.setAttribute("aria-label",t.n+"を直す");
+      const fix=$("button",{type:"button",textContent:"編集"});fix.setAttribute("aria-label",t.n+"を編集");
       fix.onclick=()=>{teamEdit={key:t.n,n:t.n,s:t.s||"",a:t.a||""};say("");draw();body.querySelector("input")?.focus()};
       const del=$("button",{textContent:"削除"});
       del.onclick=()=>{if(del.textContent==="削除"){del.textContent="本当に削除";return}saveTeamdb({teams:teamdb.teams.filter(x=>x!==t)});say(t.n+" を削除しました。");draw()};
@@ -1290,7 +1299,7 @@ function teamBlock(){
       /* この大会の領収書の宛名に直す前の正式名を指定していたら、新しい名前にする */
       const names=rc().names||{};
       if(n!==t.n&&Object.values(names).includes(t.n))setRc({names:Object.fromEntries(Object.entries(names).map(([k,v])=>[k,v===t.n?n:v]))});
-      saveTeamdb({teams:teamdb.teams.map(x=>x===t?{...x,n,s:sh,a}:x)});say(n+" を直しました。");draw();
+      saveTeamdb({teams:teamdb.teams.map(x=>x===t?{...x,n,s:sh,a}:x)});say(n+" を編集しました。");draw();
     };
     return $("tr",{},$("td",{colSpan:4},$("div",{className:"rcedit"},...fields,ok,no)));
   };
@@ -1376,7 +1385,7 @@ function newsBox(day){
   off.onclick=()=>{delete newsDraft[day];area.value="";setResult(key,{text:"",at:Date.now()});note.textContent="お知らせを消しました。"};
   updaters.push(()=>{off.hidden=!results[key]?.text;if(newsDraft[day]==null&&document.activeElement!==area)area.value=results[key]?.text||""});
   if(newsDraft[day]!=null)area.value=newsDraft[day];
-  const d=$("details",{className:"newsedit",id:"newsEdit"+day,open:!!newsOpen[day]},$("summary",{textContent:name+"のお知らせを書く・直す"}),area,$("div",{className:"newsbtns"},post,off),note);
+  const d=$("details",{className:"newsedit",id:"newsEdit"+day,open:!!newsOpen[day]},$("summary",{textContent:name+"のお知らせを書く・編集"}),area,$("div",{className:"newsbtns"},post,off),note);
   d.addEventListener("toggle",()=>{newsOpen[day]=d.open});
   return $("div",{},banner,d);
 }
