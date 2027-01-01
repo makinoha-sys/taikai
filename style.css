@@ -100,6 +100,11 @@ button.format[aria-pressed="true"]{background:var(--accent);color:var(--on);bord
 .rclist{max-height:360px;overflow:auto;border:1px solid var(--line);margin-top:6px}
 .rclist table{border-collapse:collapse;width:100%}
 .rclist th,.rclist td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;overflow-wrap:anywhere}
+.dbsec{font-size:14px;color:var(--fg);border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 12px;margin:10px 0;max-width:860px}
+.dbsec>summary{font-weight:700;font-size:15px;margin:0;padding:4px 0}
+.dbedit{display:grid;gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0;max-width:760px}
+.dbedit label{display:grid;gap:2px;font-size:12px;color:var(--sub)}
+.dbedit input,.dbedit textarea{width:100%;box-sizing:border-box;font-size:16px}
 .rcedit{display:flex;gap:6px;flex-wrap:wrap;align-items:end}
 .rcedit label{display:grid;gap:2px;flex:1 1 9em;min-width:0;font-size:12px;color:var(--sub)}
 .rcedit input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
@@ -117,6 +122,7 @@ body.viewer details{display:none}
 #login .role{display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;padding:14px}
 #login h2{margin:0}
 #logout{float:right}
+.cupbtns{display:flex;flex-wrap:wrap;gap:8px}
 .cupbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .cupbar select{max-width:100%}
 #closed{max-width:600px;margin:40px auto;padding:0 16px;font-size:16px}

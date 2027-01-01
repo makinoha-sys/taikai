@@ -62,12 +62,15 @@ auth.onAuthStateChanged(async user=>{
   };
   bar.append(copy);
   const view=el("a",{href:window.VIEW_URL,target:"_blank",textContent:"この大会の閲覧ページ"});bar.append(view);
+  const dbb=el("button",{id:"dbbtn",type:"button",textContent:"データベース",onclick:()=>{if(typeof show!=="function")return;show("database");history.replaceState(null,"","#database")}});
+  dbb.setAttribute("aria-selected",location.hash==="#database");
+  const pair=el("span",{className:"cupbtns"});pair.append(dbb);bar.append(pair);
   const renew=el("button",{id:"renew",textContent:"閲覧アドレスを作り直す",onclick:async()=>{
     if(!confirm("この大会の閲覧アドレスとQRコードを新しくします。配布済みのQRコードは使えなくなります。よろしいですか？"))return;
     const k=newKey();await linkDoc.set({[CUP]:k},{merge:true});
     if((await cupRef().get()).exists)await cupRef().set({key:k},{merge:true});
     location.reload();
-  }});bar.append(renew);
+  }});pair.append(renew);
   main.prepend(out,bar);
   await seedContacts(fs);password="";
   window.APPDB=makeDb();loadApp();
