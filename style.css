@@ -100,6 +100,10 @@ button.format[aria-pressed="true"]{background:var(--accent);color:var(--on);bord
 .rclist{max-height:360px;overflow:auto;border:1px solid var(--line);margin-top:6px}
 .rclist table{border-collapse:collapse;width:100%}
 .rclist th,.rclist td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;overflow-wrap:anywhere}
+.rcedit{display:flex;gap:6px;flex-wrap:wrap;align-items:end}
+.rcedit label{display:grid;gap:2px;flex:1 1 9em;min-width:0;font-size:12px;color:var(--sub)}
+.rcedit input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.rclist td.rcacts{white-space:nowrap;width:1%}.rcacts button{padding:4px 8px;margin-right:4px}
 .rcform input,.rcteams input[type=text]{width:100%;min-width:0;box-sizing:border-box}
 
 [hidden]{display:none!important}

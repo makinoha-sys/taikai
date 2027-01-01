@@ -1093,9 +1093,11 @@ const normName=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[\s.・
 function findTeam(name){const k=normName(name);return teamdb.teams.find(t=>normName(t.n)===k)||teamdb.teams.find(t=>normName(t.s)===k)}
 function teamOptions(id){
   const l=$("datalist",{id});
-  updaters.push(()=>{if(l.childElementCount!==teamdb.teams.length)l.replaceChildren(...teamdb.teams.map(t=>$("option",{value:id==="dl-short"?t.s||t.n:t.n})))});
+  let seen=null;updaters.push(()=>{if(seen!==teamdb.teams){seen=teamdb.teams;l.replaceChildren(...teamdb.teams.map(t=>$("option",{value:id==="dl-short"?t.s||t.n:t.n})))}});
   return l;
 }
+/* 直している途中のチーム（画面が描き直されても入力が消えないように持っておく） */
+let teamEdit=null;
 /* 領収書 */
 const rc=()=>config.receipt||{};
 const setRc=patch=>setConfig({receipt:{...rc(),...patch}});
@@ -1197,10 +1199,31 @@ function receiptView(v){
     const q=normName(teamQuery),hit=teamdb.teams.filter(t=>!q||[t.n,t.s,t.a].some(x=>normName(x).includes(q)));
     count.textContent=`チーム一覧（${teamdb.teams.length}チーム${q?"、該当 "+hit.length:""}）`;
     body.replaceChildren(...hit.map(t=>{
+      if(teamEdit?.key===t.n)return editRow(t);
+      const fix=$("button",{type:"button",textContent:"直す"});fix.setAttribute("aria-label",t.n+"を直す");
+      fix.onclick=()=>{teamEdit={key:t.n,n:t.n,s:t.s||"",a:t.a||""};say("");draw();body.querySelector("input")?.focus()};
       const del=$("button",{textContent:"削除"});
       del.onclick=()=>{if(del.textContent==="削除"){del.textContent="本当に削除";return}saveTeamdb({teams:teamdb.teams.filter(x=>x!==t)});say(t.n+" を削除しました。");draw()};
-      return $("tr",{},$("td",{textContent:t.n}),$("td",{textContent:t.s}),$("td",{textContent:t.a}),$("td",{},del));
+      return $("tr",{},$("td",{textContent:t.n}),$("td",{textContent:t.s}),$("td",{textContent:t.a}),$("td",{className:"rcacts"},fix,del));
     }));
+  };
+  const editRow=t=>{
+    const d=teamEdit,fields=[["n","正式チーム名"],["s","略称"],["a","拠点（府県）"]].map(([k,l])=>{
+      const e=$("input",{type:"text",value:d[k],id:"edit_"+k});e.oninput=()=>{d[k]=e.value};
+      e.onkeydown=ev=>{if(ev.key==="Enter"&&!ev.isComposing)ok.click()};return $("label",{},$("span",{textContent:l}),e)});
+    const ok=$("button",{type:"button",textContent:"保存",id:"edit_ok"}),no=$("button",{type:"button",textContent:"やめる"});
+    no.onclick=()=>{teamEdit=null;say("");draw()};
+    ok.onclick=()=>{
+      const n=d.n.trim(),sh=d.s.trim()||n,a=d.a.trim();
+      if(!n)return say("正式チーム名を入力してください。");
+      if(teamdb.teams.some(x=>x!==t&&x.n===n))return say(n+" はすでに一覧にあります。");
+      teamEdit=null;
+      /* この大会の領収書の宛名に直す前の正式名を指定していたら、新しい名前にする */
+      const names=rc().names||{};
+      if(n!==t.n&&Object.values(names).includes(t.n))setRc({names:Object.fromEntries(Object.entries(names).map(([k,v])=>[k,v===t.n?n:v]))});
+      saveTeamdb({teams:teamdb.teams.map(x=>x===t?{...x,n,s:sh,a}:x)});say(n+" を直しました。");draw();
+    };
+    return $("tr",{},$("td",{colSpan:4},$("div",{className:"rcedit"},...fields,ok,no)));
   };
   const search=$("input",{type:"search",placeholder:"チーム名・拠点で検索",value:teamQuery});search.setAttribute("aria-label","チーム一覧を検索");search.oninput=()=>{teamQuery=search.value;draw()};
   const [an,as,aa]=["正式チーム名","略称","拠点（府県）"].map(l=>{const e=$("input",{type:"text",placeholder:l});e.setAttribute("aria-label","追加する"+l);return e});
