@@ -252,6 +252,13 @@ function groupTable(g){
 
 const NS="http://www.w3.org/2000/svg";
 function S(t,a,text){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;return e}
+/* 図の文字の幅。枠より長い名前だけを縮める（短い名前を引き伸ばすと、半角が全角のように見える） */
+let measure;
+function wider(t,max,px=13,b){
+  measure=measure||document.createElement("canvas").getContext("2d");
+  measure.font=`${b?"bold ":""}${px}px "Hiragino Sans","Noto Sans JP",Meiryo,sans-serif`;
+  return measure.measureText(t).width>max;
+}
 /* 勝ち上がり図（PDFと同じ配置。上が勝者、下が敗者） */
 const BRACKETS=[
   {title:"決勝トーナメント",r1:[3,15,4,16],r2:[7,8],fin:12,third:24,low:[19,20],lfin:11,lthird:23,seeds:["A1","D2","C1","B2","B1","C2","D1","A2"]},
@@ -279,7 +286,7 @@ function diagram(b){
     const svg=S("svg",{viewBox:b.small?"0 0 760 312":b.eight?"0 0 760 620":"0 0 760 595",role:"img","aria-label":b.title+"の勝ち上がり図"});
     const black=S("g",{}),red=S("g",{}),txt=S("g",{});svg.append(black,red,txt);
     const line=(on,...p)=>(on?red:black).append(S("path",{d:"M"+p.map(q=>q.join(" ")).join("L"),class:on?"on":""}));
-    const text=(x,y,t,cls,len)=>{const a={x,y,"text-anchor":"middle"};if(cls)a.class=cls;if(len){a.textLength=len;a.lengthAdjust="spacingAndGlyphs"}txt.append(S("text",a,t))};
+    const text=(x,y,t,cls,len)=>{const a={x,y,"text-anchor":"middle"};if(cls)a.class=cls;if(len&&wider(t,len,cls==="n"?12:13)){a.textLength=len;a.lengthAdjust="spacingAndGlyphs"}txt.append(S("text",a,t))};
     const X=i=>50+93*i;
     const codesOf=n=>codes(n);
     /* 試合番号。丸数字の文字は端末で大きさが違うので、丸と数字を描く */
@@ -301,7 +308,7 @@ function diagram(b){
     const decided=g=>g.m.win!=null;
     if(b.small){
       /* 4チームの勝ち上がり。上が勝者、下が3位決定戦 */
-      const x4=i=>95+190*i,teamText=(n,k)=>match(n).teams.forEach((t,i)=>{const x=x4(2*k+i),sd=codes(n)[i];text(x,173,seedLabel(sd),"n");if(t.ok)text(x,192,t.name,"",t.name.length>12?176:0)});
+      const x4=i=>95+190*i,teamText=(n,k)=>match(n).teams.forEach((t,i)=>{const x=x4(2*k+i),sd=codes(n)[i];text(x,173,seedLabel(sd),"n");if(t.ok)text(x,192,t.name,"",176)});
       const up=b.r1.map((n,k)=>game(n,[{x:x4(2*k),y:156},{x:x4(2*k+1),y:156}],130,-1));
       const fin=game(b.fin,up,84,-1,up.map(decided),30);
       const drop=b.r1.map((n,k)=>{const m=match(n),xs=[x4(2*k),x4(2*k+1)],mid=(xs[0]+xs[1])/2;
@@ -311,10 +318,10 @@ function diagram(b){
       const nm=(m,i)=>m.win==null?"":m.teams[i?1-m.win:m.win].name,champ=nm(fin.m,0);
       txt.append(S("rect",{x:fin.x-80,y:4,width:160,height:50,class:"champ"}));
       text(fin.x,20,b.prize,"n");
-      txt.append(S("text",{x:fin.x,y:48,"text-anchor":"middle",class:"big",...(champ.length>6?{textLength:148,lengthAdjust:"spacingAndGlyphs"}:{})},champ));
+      txt.append(S("text",{x:fin.x,y:48,"text-anchor":"middle",class:"big",...(wider(champ,148,28,true)?{textLength:148,lengthAdjust:"spacingAndGlyphs"}:{})},champ));
       if(b.prize==="優勝")[["2位",nm(fin.m,1)],["3位",nm(match(b.third),0)]].forEach(([k,v],i)=>{
         const y=8+22*i;txt.append(S("rect",{x:590,y,width:160,height:22,class:"champ"}));
-        text(612,y+15,k,"n");text(690,y+15,v,"",v.length>8?110:0);
+        text(612,y+15,k,"n");text(690,y+15,v,"",110);
       });
       box.replaceChildren(svg);return;
     }
@@ -351,16 +358,16 @@ function diagram(b){
     side(b.lthird,drop,low,500,1);
     /* チーム名・優勝・順位 */
     up.forEach((g,k)=>g.m.teams.forEach((t,i)=>{
-      const x=X(2*k+i);const sd=codesOf(b.r1[k])[i];if(b.eight){text(x,358,t.name,t.ok?"":"n",t.name.length>7?88:0);return}text(x,346,seedLabel(sd),"n");if(t.ok)text(x,366,t.name,"",t.name.length>7?88:0);
+      const x=X(2*k+i);const sd=codesOf(b.r1[k])[i];if(b.eight){text(x,358,t.name,t.ok?"":"n",88);return}text(x,346,seedLabel(sd),"n");if(t.ok)text(x,366,t.name,"",88);
     }));
     const f=fin.m,t=match(b.third),nm=(m,i)=>m.win==null?"":m.teams[i?1-m.win:m.win].name;
     txt.append(S("rect",{x:fin.x-70,y:6,width:140,height:72,class:"champ"}));
     text(fin.x,24,"優勝","n");
-    const champ=nm(f,0);txt.append(S("text",{x:fin.x,y:60,"text-anchor":"middle",class:"big",...(champ.length>5?{textLength:128,lengthAdjust:"spacingAndGlyphs"}:{})},champ));
+    const champ=nm(f,0);txt.append(S("text",{x:fin.x,y:60,"text-anchor":"middle",class:"big",...(wider(champ,128,28,true)?{textLength:128,lengthAdjust:"spacingAndGlyphs"}:{})},champ));
     if(b.eight){txt.append(S("rect",{x:fin.x-50,y:590,width:100,height:24,class:"champ"}));text(fin.x,607,"敢闘賞","n")}
     (b.eight?[["準優勝",nm(f,1)],["敢闘賞",nm(match(b.lfin),0)]]:[["2位",nm(f,1)],["3位",nm(t,0)]]).forEach(([k,v],i)=>{
       const y=12+22*i;txt.append(S("rect",{x:590,y,width:160,height:22,class:"champ"}));
-      text(612,y+15,k,"n");text(690,y+15,v,"",v.length>8?110:0);
+      text(612,y+15,k,"n");text(690,y+15,v,"",110);
     });
     box.replaceChildren(svg);
   });
