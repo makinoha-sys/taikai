@@ -65,13 +65,55 @@ auth.onAuthStateChanged(async user=>{
   const dbb=el("button",{id:"dbbtn",type:"button",textContent:"データベース",onclick:()=>{if(typeof show!=="function")return;show("database");history.replaceState(null,"","#database")}});
   dbb.setAttribute("aria-selected",location.hash==="#database");
   const pair=el("span",{className:"cupbtns"});pair.append(dbb);bar.append(pair);
+  /* パスワードの変更。確認と保存はFirebaseが行う */
+  const box=el("form",{id:"pwbox",hidden:true,autocomplete:"off"});
+  const who=el("select",{id:"pwwho"});who.append(el("option",{value:"admin",textContent:"管理用"}));
+  if(CONFIG.scorerEmail)who.append(el("option",{value:"scorer",textContent:"得点入力用"}));
+  const uname=el("input",{type:"text",autocomplete:"username",hidden:true,value:CONFIG.adminEmail});
+  const field=(id,label,auto)=>{const i=el("input",{id,type:"password",autocomplete:auto,required:true});const l=el("label");l.append(el("span",{textContent:label}),i);return [l,i]};
+  const [l1,cur]=field("pwcur","今のパスワード","current-password"),[l2,nw]=field("pwnew","新しいパスワード（6文字以上）","new-password"),[l3,nw2]=field("pwnew2","新しいパスワード（もう一度）","new-password");
+  const note=el("div",{id:"pwnote"});note.setAttribute("role","status");
+  const ok=el("button",{id:"pwok",textContent:"変更する"}),close=el("button",{id:"pwclose",type:"button",textContent:"閉じる"});
+  const btns=el("div",{className:"cupbtns"});btns.append(ok,close);
+  const whoL=el("label");whoL.append(el("span",{textContent:"変更するパスワード"}),who);
+  box.append(el("b",{textContent:"パスワードの変更"}),uname,whoL,l1,l2,l3,btns,note);
+  const reset=()=>{cur.value=nw.value=nw2.value="";note.textContent=""};
+  who.onchange=()=>{reset();uname.value=who.value==="scorer"?CONFIG.scorerEmail:CONFIG.adminEmail};
+  const pwb=el("button",{id:"pwbtn",type:"button",textContent:"パスワード変更",onclick:()=>{box.hidden=!box.hidden;reset()}});
+  close.onclick=()=>{box.hidden=true;reset()};
+  const pwError=x=>["auth/wrong-password","auth/invalid-credential","auth/invalid-login-credentials"].includes(x.code)?"今のパスワードが違います。":
+    x.code==="auth/weak-password"||x.code==="auth/password-does-not-meet-requirements"?"新しいパスワードが短すぎるか、条件に合っていません。":
+    x.code==="auth/too-many-requests"?"何度も間違えたため一時的に変更できません。しばらく待ってください。":
+    x.code==="auth/network-request-failed"?"通信できませんでした。":"変更できませんでした。いったんログアウトして、もう一度お試しください。";
+  box.onsubmit=async e=>{
+    e.preventDefault();
+    if(nw.value.length<6)return note.textContent="新しいパスワードは6文字以上にしてください。";
+    if(nw.value!==nw2.value)return note.textContent="新しいパスワードが2つの欄で違います。";
+    if(nw.value===cur.value)return note.textContent="今と違うパスワードにしてください。";
+    ok.disabled=who.disabled=true;note.textContent="変更しています…";
+    const scorer=who.value==="scorer";
+    try{
+      if(scorer){
+        /* 管理者のログインはそのままにして、別の接続で得点入力用にログインして変える */
+        const sub=(firebase.apps.find(a=>a.name==="pw")||firebase.initializeApp(CONFIG.firebase,"pw")).auth();
+        await sub.setPersistence(firebase.auth.Auth.Persistence.NONE);
+        await sub.signInWithEmailAndPassword(CONFIG.scorerEmail,cur.value);
+        try{await sub.currentUser.updatePassword(nw.value)}finally{await sub.signOut()}
+      }else{
+        await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(CONFIG.adminEmail,cur.value));
+        await auth.currentUser.updatePassword(nw.value);
+      }
+      reset();note.textContent=(scorer?"得点入力用":"管理用")+"のパスワードを変更しました。次のログインから新しいパスワードを使います。";
+    }catch(x){note.textContent=pwError(x)}
+    ok.disabled=who.disabled=false;
+  };
   const renew=el("button",{id:"renew",textContent:"閲覧アドレスを作り直す",onclick:async()=>{
     if(!confirm("この大会の閲覧アドレスとQRコードを新しくします。配布済みのQRコードは使えなくなります。よろしいですか？"))return;
     const k=newKey();await linkDoc.set({[CUP]:k},{merge:true});
     if((await cupRef().get()).exists)await cupRef().set({key:k},{merge:true});
     location.reload();
-  }});pair.append(renew);
-  main.prepend(out,bar);
+  }});pair.append(renew,pwb);
+  main.prepend(out,bar,box);
   await seedContacts(fs);password="";
   window.APPDB=makeDb();loadApp();
   const imp=el("details");

@@ -123,6 +123,10 @@ body.viewer details{display:none}
 #login h2{margin:0}
 #logout{float:right}
 .cupbtns{display:flex;flex-wrap:wrap;gap:8px}
+#pwbox{display:grid;gap:8px;max-width:420px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px;margin:0 0 12px}
+#pwbox[hidden]{display:none}
+#pwbox label{display:grid;gap:2px;font-size:12px;color:var(--sub)}
+#pwbox input,#pwbox select{width:100%;box-sizing:border-box;font-size:16px}
 .cupbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .cupbar select{max-width:100%}
 #closed{max-width:600px;margin:40px auto;padding:0 16px;font-size:16px}
