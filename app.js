@@ -93,6 +93,8 @@ const UMP_A="右右左左右右左左右右左左",UMP_B="右右右右左左左�
 const UMP={12:["右右左左右右右右左左右右","右右右左左左右右右左左左"],16:[UMP_A,UMP_C],243:[UMP_A,UMP_C,UMP_B,UMP_B],244:[UMP_A,UMP_C,"右右左左右右",UMP_B],
   62:["右右右右左左","右左右"],82:["",UMP_C],32:[UMP_A,UMP_C],321:[UMP_B,UMP_B]};
 const single=v=>/^(15|20)分\s*1本$/.test(String(v||"").normalize("NFKC"));
+/* 何分でも「1本」の試合か（データベースで追加した時間も含む） */
+const oneHalf=v=>/1本\s*$/.test(String(v||"").normalize("NFKC"));
 /* その試合の時間の項目名。day は 1=予選リーグ、2=順位戦・トーナメント */
 const timeKey=(day,q,k)=>two()?"time"+(1+(is8()?cat8(daySlots(q)[k]):day===1?k%2:cat6(daySlots(q)[k]))):"time"+day;
 /* 担当する側（"右"か"左"）。割り当てを書かない試合は "" */
@@ -594,15 +596,17 @@ function formatButtons(current){
   return [$("div",{className:"formats"},...list),note];
 }
 /* あとから追加した団体・協賛・会場（全大会で共通。管理者だけが読み書き） */
-let lists={orgs:[],sponsors:[],venues:[],times:[],cats:[],hidden:{},deletedAt:{}},listsReady=false;
-function setLists(d){lists={orgs:d?.orgs||[],sponsors:d?.sponsors||[],venues:d?.venues||[],times:d?.times||[],cats:d?.cats||[],hidden:d?.hidden||{},deletedAt:d?.deletedAt||{}};listsReady=true}
+let lists={orgs:[],sponsors:[],venues:[],times:[],cats:[],hidden:{},deletedAt:{},order:{}},listsReady=false;
+function setLists(d){lists={orgs:d?.orgs||[],sponsors:d?.sponsors||[],venues:d?.venues||[],times:d?.times||[],cats:d?.cats||[],hidden:d?.hidden||{},deletedAt:d?.deletedAt||{},order:d?.order||{}};listsReady=true}
 const findOrg=n=>lists.orgs.find(x=>x.name===n)||orgList.find(x=>x.name===n);
 /* 最初からある項目は、削除すると選択欄に出さないだけにする（元に戻せる。使っている大会の表示は変わらない） */
 const kept=(key,builtin)=>builtin.filter(n=>!(lists.hidden[key]||[]).includes(n));
-const orgNames=()=>[...new Set([...kept("orgs",ORGS),...lists.orgs.map(x=>x.name)])];
-const sponsorNames=()=>[...new Set([...kept("sponsors",[SHOP]),...lists.sponsors.map(x=>x.name)])];
-const timeNames=()=>[...new Set([...kept("times",Object.keys(FORMATS)),...lists.times.map(x=>x.name)])];
-const catNames=()=>[...new Set([...kept("cats",Object.keys(CATS)),...lists.cats.map(x=>x.name)])];
+/* データベースで並べ替えた順。並べ替えた後に追加した項目は後ろに付く */
+const ordered=(key,names)=>{const o=lists.order?.[key]||[];return [...o.filter(n=>names.includes(n)),...names.filter(n=>!o.includes(n))]};
+const orgNames=()=>ordered("orgs",[...new Set([...kept("orgs",ORGS),...lists.orgs.map(x=>x.name)])]);
+const sponsorNames=()=>ordered("sponsors",[...new Set([...kept("sponsors",[SHOP]),...lists.sponsors.map(x=>x.name)])]);
+const timeNames=()=>ordered("times",[...new Set([...kept("times",Object.keys(FORMATS)),...lists.times.map(x=>x.name)])]);
+const catNames=()=>ordered("cats",[...new Set([...kept("cats",Object.keys(CATS)),...lists.cats.map(x=>x.name)])]);
 /* 試合時間は [1試合の枠の分数, 要項に書く文章]。閲覧ページはリストを読めないので、大会の設定に写した値を使う */
 function fmtOf(name){const x=lists.times.find(x=>x.name===name);if(x)return [+x.minutes||30,x.text||x.name];return config.formats?.[name]||FORMATS[name]||[30,name]}
 function gradeOf(name){const x=lists.cats.find(x=>x.name===name);return x?x.grade:config.grades?.[name]??CATS[name]??""}
@@ -614,7 +618,7 @@ function syncMaster(){
   if(same(formats,config.formats||{})&&same(grades,config.grades||{}))return;
   config={...config,formats,grades};persist("settings/main",()=>config);
 }
-const venueNames=()=>[...new Set([...kept("venues",VENUES.map(x=>x[0])),...lists.venues.map(x=>x.name)])];
+const venueNames=()=>ordered("venues",[...new Set([...kept("venues",VENUES.map(x=>x[0])),...lists.venues.map(x=>x.name)])]);
 function sheetView(v){
   if(isTM())return tmSheet(v);
   const orgs=["",...orgNames()],times=timeNames(),wide=multi();
@@ -1194,7 +1198,7 @@ const tmList=()=>config.tm||tmAuto();
 const tmRows=()=>{const l=tmList(),c=tmCourts();return Array.from({length:Math.ceil(l.length/c)},(_,s)=>Array.from({length:c},(_,i)=>l[s*c+i]||""))};
 const tmPair=m=>m?m.split("-").map(v=>v===""?null:+v):[null,null];
 /* 連戦（前の時間にも出たチームがいる）の前に足す休憩。1本のときは使わない */
-const tmRest=()=>single(info("time1"))?0:Math.max(0,+info("rest")||0);
+const tmRest=()=>oneHalf(info("time1"))?0:Math.max(0,+info("rest")||0);
 const tmBreak=(rows,s)=>s>0&&tmRest()>0&&rows[s].some(m=>tmPair(m).some(t=>t!=null&&rows[s-1].some(p=>tmPair(p).includes(t))));
 const tmTime=s=>{const rows=tmRows();let t=minutes(info("start1")||"09:00")+s*fmtOf(info("time1"))[0];
   for(let i=1;i<=s&&i<rows.length;i++)if(tmBreak(rows,i))t+=tmRest();return Math.floor(t/60)%24+":"+String(t%60).padStart(2,"0")};
@@ -1361,7 +1365,7 @@ function tmCatFields(){
 }
 function tmRestField(){
   const els=field("rest","連戦のときの休憩（分）",{options:["","5","10","15","20","30"]});
-  updaters.push(()=>{for(const e of els)e.style.display=single(info("time1"))?"none":""});
+  updaters.push(()=>{for(const e of els)e.style.display=oneHalf(info("time1"))?"none":""});
   return els;
 }
 function tmSheet(v){
@@ -1572,7 +1576,14 @@ function receiptView(v){
 
 }
 /* ===== データベース（全大会で共通。管理者だけが読み書き） ===== */
-let dbEdit=null,dbNote={},dbOpen={};
+let dbEdit=null,dbNote={},dbOpen={},dbSort={};
+/* i番目を to の位置へ動かした新しい配列 */
+const moved=(a,i,to)=>{const b=[...a];b.splice(to,0,...b.splice(i,1));return b};
+/* 並べ替えの3つのボタン（先頭へ・上へ・下へ） */
+const sortButtons=(name,i,n,go)=>[["先頭へ",0,i===0],["↑",i-1,i===0],["↓",i+1,i===n-1]].map(([t,to,off])=>{
+  const b=$("button",{type:"button",textContent:t,disabled:off,onclick:()=>{const y=scrollY;go(to);scrollTo(0,y)}});
+  b.setAttribute("aria-label",name+"を"+(t==="↑"?"上へ":t==="↓"?"下へ":"先頭へ"));return b});
+const sortToggle=(key,redraw)=>$("button",{type:"button",textContent:dbSort[key]?"並べ替えを終わる":"並べ替え",onclick:()=>{dbSort[key]=!dbSort[key];dbEdit=null;teamEdit=null;redraw()}});
 const dbKinds=()=>[
   {key:"orgs",title:"主催・協力の団体",builtin:ORGS,base:n=>{const o=orgList.find(x=>x.name===n);return {name:n,rep:o?.rep||"",phone:o?.phone||""}},
     fields:[["name","団体名"],["rep","担当者（任意）"],["phone","電話番号（任意）"]]},
@@ -1583,7 +1594,7 @@ const dbKinds=()=>[
     fields:[["name","名前（例 10分-2分-10分）"],["minutes","次の試合が始まるまでの分数"],["text","要項に載せる文章（空欄なら名前と同じ）"]],
     check:x=>+x.minutes>0?"":"次の試合が始まるまでの分数を、数字で入力してください。"},
   {key:"cats",title:"カテゴリー",builtin:Object.keys(CATS),base:n=>({name:n,grade:CATS[n]}),fields:[["name","カテゴリー名（例 U-15）"],["grade","学年（要項の{学年}に入る数字。任意）"]]}];
-const dbNames=k=>[...new Set([...kept(k.key,k.builtin),...lists[k.key].map(x=>x.name)])];
+const dbNames=k=>ordered(k.key,[...new Set([...kept(k.key,k.builtin),...lists[k.key].map(x=>x.name)])]);
 const dbItem=(k,n)=>lists[k.key].find(x=>x.name===n)||k.base(n);
 /* 直した内容を、今開いている大会にも反映する */
 function dbApply(key,old,x){
@@ -1620,6 +1631,8 @@ function dbPut(k,old,x){
   const hidden=(lists.hidden[k.key]||[]).filter(n=>n!==x.name);
   if(old&&old!==x.name&&k.builtin.includes(old)){hidden.push(old);dbStamp(k.key,old)}
   lists={...lists,[k.key]:arr,hidden:{...lists.hidden,[k.key]:hidden}};
+  /* 名前を変えても、並びの位置は変えない */
+  if(old&&old!==x.name&&lists.order?.[k.key])lists.order={...lists.order,[k.key]:lists.order[k.key].map(n=>n===old?x.name:n)};
   dbApply(k.key,old??x.name,x);
   return "";
 }
@@ -1645,7 +1658,9 @@ function dbView(v){
   v.append($("h2",{textContent:"データベース"}),$("div",{className:"meta",textContent:"ここで追加・修正したものは、すべての大会の選択欄に出ます。削除しても、すでに選んでいる大会の内容は変わりません。見出しを押すと開きます。"}));
   for(const k of dbKinds()){
     const names=dbNames(k),note=$("div",{className:"note",textContent:dbNote[k.key]||""});
-    const rows=names.map(n=>{
+    const rows=names.map((n,i)=>{
+      if(dbSort[k.key])return $("div",{className:"listrow"},$("span",{textContent:n}),
+        ...sortButtons(n,i,names.length,to=>{lists={...lists,order:{...lists.order,[k.key]:moved(names,i,to)}};dbNote={};dbSaveLists()}));
       if(dbEdit?.key===k.key&&dbEdit.old===n){
         const ok=$("button",{type:"button",textContent:"保存"}),no=$("button",{type:"button",textContent:"やめる"});
         ok.onclick=()=>{const x=dbClean(k,dbEdit.draft),err=dbPut(k,n,x);if(err){note.textContent=err;return}dbEdit=null;dbSay(k.key,"「"+x.name+"」を保存しました。");dbSaveLists()};
@@ -1665,19 +1680,25 @@ function dbView(v){
     const draft={...k.blank},add=$("button",{type:"button",textContent:"追加",id:"addbtn_"+k.key});
     const form=$("div",{className:"dbedit"},$("b",{textContent:"新しく追加"}),...dbForm(k,draft,"add_"),$("div",{className:"newsbtns"},add));
     add.onclick=()=>{const x=dbClean(k,draft),err=dbPut(k,null,x);if(err){note.textContent=err;return}dbSay(k.key,"「"+x.name+"」を追加しました。");dbSaveLists()};
-    v.append(dbSection(k.key,k.title,names.length,note,...(rows.length?rows:[$("div",{className:"meta",textContent:"リストは空です。"})]),
+    v.append(dbSection(k.key,k.title,names.length,note,...(names.length>1?[sortToggle(k.key,views)]:[]),...(rows.length?rows:[$("div",{className:"meta",textContent:"リストは空です。"})]),
       ...(restore.length?[$("div",{className:"meta",textContent:"削除した項目（24時間は元に戻せます）"}),...restore]:[]),form));
   }
   v.append(dbSection("teams","チーム一覧",null,...teamBlock()));
 }
 function teamBlock(){
   /* チーム一覧 */
-  const count=$("h2"),note=$("span",{className:"meta"}),body=$("tbody");
+  const count=$("h2"),note=$("span",{className:"meta"}),body=$("tbody"),order=$("div");
   const say=t=>{dbMsg=t;note.textContent=t};
   const draw=()=>{
     const q=normName(teamQuery),hit=teamdb.teams.filter(t=>!q||[t.n,t.s,t.a].some(x=>normName(x).includes(q)));
     count.textContent=`チーム一覧（${teamdb.teams.length}チーム${q?"、該当 "+hit.length:""}）`;
-    body.replaceChildren(...hit.map(t=>{
+    order.replaceChildren(...(q?[]:[sortToggle("teams",()=>{draw()})]),...(q&&dbSort.teams?[$("div",{className:"meta",textContent:"並べ替えは、検索を消してから行います。"})]:[]));
+    const table=body.parentElement;
+    if(table){const on=!!dbSort.teams&&!q;table.tHead.style.display=on?"none":"";table.style.minWidth=on?"0":"";table.style.width=on?"100%":""}
+    body.replaceChildren(...hit.map((t,i)=>{
+      /* 並べ替え中は、名前とボタンだけにする（スマホでも両方が見えるように） */
+      if(dbSort.teams&&!q)return $("tr",{},$("td",{textContent:t.n,style:"white-space:normal;overflow-wrap:anywhere"}),$("td",{className:"rcacts"},
+        ...sortButtons(t.n,i,hit.length,to=>{saveTeamdb({teams:moved(teamdb.teams,i,to)});draw()})));
       if(teamEdit?.key===t.n)return editRow(t);
       const fix=$("button",{type:"button",textContent:"編集"});fix.setAttribute("aria-label",t.n+"を編集");
       fix.onclick=()=>{teamEdit={key:t.n,n:t.n,s:t.s||"",a:t.a||""};say("");draw();body.querySelector("input")?.focus()};
@@ -1719,7 +1740,7 @@ function teamBlock(){
     try{const n=await importTeams(f);say(n+"チームを追加しました。");draw()}catch(e){say("読み込めませんでした。JSONかCSVのファイルを選んでください。")}file.value=""};
   note.textContent=dbMsg;
   let seen=null;updaters.push(()=>{if(seen!==teamdb.teams){seen=teamdb.teams;draw()}});
-  return [count,$("div",{className:"rcadd"},an,as,aa,add),note,search,
+  return [count,$("div",{className:"rcadd"},an,as,aa,add),note,search,order,
     $("div",{className:"rclist"},$("table",{},$("thead",{},$("tr",{},...["正式チーム名","略称","拠点",""].map(t=>$("th",{textContent:t})))),body)),
     $("div",{style:"margin:8px 0"},$("div",{className:"meta",textContent:"まとめて追加する場合は、一覧ファイル（JSON、または「正式チーム名,略称,拠点」のCSV）を選んでください。同じ名前は追加しません。"}),file)];
 
