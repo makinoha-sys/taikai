@@ -1485,11 +1485,15 @@ const rcAmount=()=>rc().amount??info("fee");
 const rcDate=()=>rc().date||info("date1");
 const payee=name=>rc().names?.[name]??findTeam(name)?.n??name;
 const participants=()=>[...G()].flatMap(g=>teams(g).map((name,i)=>({g,i,name}))).filter(t=>t.name);
+/* 2カテゴリーの大会は、領収書をカテゴリーごとにする。グループからカテゴリー名を返す（1カテゴリーは ""） */
+const rcCat=g=>tmTwo()?catName(g==="A"?0:1):two()?catName(g<"C"?0:1):"";
+/* 出力しないチームの記録。同じチームが両方のカテゴリーに出ても別々に扱う */
+const rcSkipKey=(g,name)=>rcCat(g)?rcCat(g)+"|"+name:name;
 function receiptPdf(){
-  const list=participants().filter(t=>!rc().skip?.[t.name]).map(t=>payee(t.name));
+  const list=participants().filter(t=>!rc().skip?.[rcSkipKey(t.g,t.name)]).map(t=>{const c=rcCat(t.g);return {name:payee(t.name),cup:c?[info("name"),c].filter(Boolean).join(" "):cupName()}});
   const amount=rcAmount()===""||rcAmount()==null?"":"¥"+Number(rcAmount()).toLocaleString("ja-JP");
   const [y,m,d]=(rcDate()||"").split("-"),slash=d?`${y}/${m}/${d}`:"",kanji=d?`${y}年${+m}月${+d}日`:"　　年　　月　　日";
-  const issuer=teamdb.issuer||ISSUER,cup=cupName(),pages=[];
+  const issuer=teamdb.issuer||ISSUER,pages=[];
   for(let at=0;at<Math.max(list.length,1);at+=6){
     const p=sheet(),g=p.g,K=1123/1170;
     g.save();g.scale(K,K);
@@ -1499,7 +1503,8 @@ function receiptPdf(){
     [20,580.5,1141].forEach(x=>L(x,21,x,804,1,"#bbb"));
     [181,741].forEach(x=>L(x,21,x,804,1,"#999",true));
     for(let i=0;i<6;i++){
-      const name=list[at+i];if(name==null)continue;
+      if(!list[at+i])continue;
+      const {name,cup}=list[at+i];
       g.save();g.translate((i%2)*561,Math.floor(i/2)*260.5);
       g.lineWidth=2.5;g.strokeRect(29,43,143,218);
       [75,108,159].forEach(yy=>L(29,yy,172,yy,1.2));
@@ -1564,13 +1569,13 @@ function receiptView(v){
   const rows=participants().flatMap(({g,i})=>{
     const name=()=>teams(g)[i],check=$("input",{type:"checkbox"}),who=$("span"),warn=$("span",{className:"meta warn",textContent:"一覧にありません"});
     check.setAttribute("aria-label",g+(i+1)+" の領収書を出力");
-    check.onchange=()=>{const skip={...rc().skip};if(check.checked)delete skip[name()];else skip[name()]=true;setRc({skip})};
+    check.onchange=()=>{const skip={...rc().skip},key=rcSkipKey(g,name());if(check.checked)delete skip[key];else skip[key]=true;setRc({skip})};
     const inp=input(g+(i+1)+" の宛名",()=>payee(name()),x=>{const names={...rc().names};if(x.trim())names[name()]=x.trim();else delete names[name()];setRc({names})});
     inp.setAttribute("list","dl-full");
-    updaters.push(()=>{check.checked=!rc().skip?.[name()];who.textContent=`${g}${i+1}　${name()}`;warn.hidden=!!findTeam(payee(name()))});
+    updaters.push(()=>{const cat=rcCat(g);check.checked=!rc().skip?.[rcSkipKey(g,name())];who.textContent=(cat?cat+"　":"")+`${tmTwo()?i+1:g+(i+1)}　${name()}`;warn.hidden=!!findTeam(payee(name()))});
     return [$("label",{className:"who"},check,who),$("div",{},inp,warn)];
   });
-  v.append($("div",{className:"meta",textContent:"参加チームは入力シートから、宛名はチーム一覧の正式名から入ります。宛名はここで編集できます。チェックを外すと出力しません。"}),$("div",{className:"rcteams"},...rows));
+  v.append($("div",{className:"meta",textContent:"参加チームは入力シートから、宛名はチーム一覧の正式名から入ります。宛名はここで編集できます。チェックを外すと出力しません。"+(two()||tmTwo()?"カテゴリーが2つの大会では、領収書の大会名と但し書きに、そのチームのカテゴリーだけが入ります。":"")}),$("div",{className:"rcteams"},...rows));
 
 }
 /* ===== データベース（全大会で共通。管理者だけが読み書き） ===== */
