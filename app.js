@@ -92,9 +92,7 @@ const leagueId=(q,k)=>"L"+"ABCD"[q]+(k+1);
 const UMP_A="右右左左右右左左右右左左",UMP_B="右右右右左左左左右右右右",UMP_C="右右右右左左左左右右右右右右右右左左左左右右右右";
 const UMP={12:["右右左左右右右右左左右右","右右右左左左右右右左左左"],16:[UMP_A,UMP_C],243:[UMP_A,UMP_C,UMP_B,UMP_B],244:[UMP_A,UMP_C,"右右左左右右",UMP_B],
   62:["右右右右左左","右左右"],82:["",UMP_C],32:[UMP_A,UMP_C],321:[UMP_B,UMP_B]};
-const single=v=>/^(15|20)分\s*1本$/.test(String(v||"").normalize("NFKC"));
-/* 何分でも「1本」の試合か（データベースで追加した時間も含む） */
-const oneHalf=v=>/1本\s*$/.test(String(v||"").normalize("NFKC"));
+const single=v=>/1本\s*$/.test(String(v||"").normalize("NFKC"));
 /* その試合の時間の項目名。day は 1=予選リーグ、2=順位戦・トーナメント */
 const timeKey=(day,q,k)=>two()?"time"+(1+(is8()?cat8(daySlots(q)[k]):day===1?k%2:cat6(daySlots(q)[k]))):"time"+day;
 /* 担当する側（"右"か"左"）。割り当てを書かない試合は "" */
@@ -1198,7 +1196,7 @@ const tmList=()=>config.tm||tmAuto();
 const tmRows=()=>{const l=tmList(),c=tmCourts();return Array.from({length:Math.ceil(l.length/c)},(_,s)=>Array.from({length:c},(_,i)=>l[s*c+i]||""))};
 const tmPair=m=>m?m.split("-").map(v=>v===""?null:+v):[null,null];
 /* 連戦（前の時間にも出たチームがいる）の前に足す休憩。1本のときは使わない */
-const tmRest=()=>oneHalf(info("time1"))?0:Math.max(0,+info("rest")||0);
+const tmRest=()=>single(info("time1"))?0:Math.max(0,+info("rest")||0);
 const tmBreak=(rows,s)=>s>0&&tmRest()>0&&rows[s].some(m=>tmPair(m).some(t=>t!=null&&rows[s-1].some(p=>tmPair(p).includes(t))));
 const tmTime=s=>{const rows=tmRows();let t=minutes(info("start1")||"09:00")+s*fmtOf(info("time1"))[0];
   for(let i=1;i<=s&&i<rows.length;i++)if(tmBreak(rows,i))t+=tmRest();return Math.floor(t/60)%24+":"+String(t%60).padStart(2,"0")};
@@ -1365,7 +1363,7 @@ function tmCatFields(){
 }
 function tmRestField(){
   const els=field("rest","連戦のときの休憩（分）",{options:["","5","10","15","20","30"]});
-  updaters.push(()=>{for(const e of els)e.style.display=oneHalf(info("time1"))?"none":""});
+  updaters.push(()=>{for(const e of els)e.style.display=single(info("time1"))?"none":""});
   return els;
 }
 function tmSheet(v){
