@@ -681,7 +681,9 @@ function refereeText(){
   /* 一部の試合だけが1本のときは、実際に使っている時間だけを書く */
   const used=[...new Set(["time1","time2"].filter((k,i)=>one[i]).map(k=>String(info(k)).normalize("NFKC")))];
   lines.splice(1,0,(all?"審判は":used.join("・")+"の試合の審判は、")+"スケジュール表の割り当ての通り");
-  return all?lines.join("\n").replace("前半の審判をされる","審判をされる"):lines.join("\n");
+  /* トレーニングマッチで1本のときは「相互審判制」を載せない */
+  const out=isTM()&&all?lines.filter(l=>!/^\s*相互審判制\s*$/.test(l)):lines;
+  return all?out.join("\n").replace("前半の審判をされる","審判をされる"):out.join("\n");
 }
 function outline(){
   /* 2日で会場が違うときだけ、日ごとに分けて書く */
@@ -1293,7 +1295,7 @@ function tmSheet(v){
     updaters.push(()=>{if(document.activeElement!==inp)inp.value=teams("A")[i]??""});return inp});
   v.append(block("参加チーム（8チームまで）",[$("label",{textContent:"チーム名"}),$("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0"},...inputs)]),teamOptions("dl-short"));
   const pick=(k,label,options)=>{const sel=$("select",{id:"f_"+k},...options.map(([value,text])=>$("option",{value,textContent:text})));
-    sel.onchange=()=>{setConfig({tm:null});setInfo({[k]:sel.value})};updaters.push(()=>{sel.value=info(k)||options[0][0]});return [$("label",{htmlFor:"f_"+k,textContent:label}),sel]};
+    sel.onchange=()=>{const v=sel.value;setConfig({tm:null});setInfo({[k]:v})};updaters.push(()=>{sel.value=info(k)||options[0][0]});return [$("label",{htmlFor:"f_"+k,textContent:label}),sel]};
   v.append(block("組み合わせの決め方",pick("courts","コート数",[["1","1面"],["2","2面"]]),pick("perTeam","1チームの試合数",[["","おまかせ（できるだけ総当り）"],...[1,2,3,4,5,6,7].map(n=>[String(n),n+"試合"])])),
     tmEditor(),
     block("参加費と問い合わせ先",field("fee","参加費（円）",{type:"number"}),field("contactOrg","問い合わせ先",{options:orgs}),field("contactName","担当者"),field("contactPhone","電話番号",{type:"tel"})));
