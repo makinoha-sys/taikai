@@ -1266,20 +1266,21 @@ function tmPage(){
 /* 名前を1行に収める。入りきらないときは文字を小さくする */
 function tmFit(){
   for(const e of document.querySelectorAll(".tmfit")){
-    e.style.fontSize="13px";
-    if(e.clientWidth&&e.scrollWidth>e.clientWidth)e.style.fontSize=Math.floor(13*e.clientWidth/e.scrollWidth*10-1)/10+"px";
+    Object.assign(e.style,{fontSize:"13px",whiteSpace:"nowrap",lineHeight:"1.6"});
+    if(!e.clientWidth||e.scrollWidth<=e.clientWidth)continue;
+    const size=Math.floor(13*e.clientWidth/e.scrollWidth*10-1)/10;
+    /* 小さくなりすぎるときは、読める大きさのまま2行にする */
+    if(size>=9.5)e.style.fontSize=size+"px";else Object.assign(e.style,{fontSize:"9.5px",whiteSpace:"normal",lineHeight:"1.3"});
   }
 }
 addEventListener("resize",tmFit);
-const tmOne=(tag,text,style="")=>$(tag,{className:"tmfit",style:"display:block;min-width:0;overflow:hidden;white-space:nowrap;font-size:13px;line-height:1.6;"+style,textContent:text});
+const tmOne=(tag,text,style="")=>$(tag,{className:"tmfit",style:"display:block;min-width:0;overflow:hidden;overflow-wrap:anywhere;white-space:nowrap;font-size:13px;line-height:1.6;"+style,textContent:text});
 /* 参加チームは、PDFと同じように横に並べる（2カテゴリーはカテゴリーごとに1行） */
 function tmTeamList(rows){
   return $("div",{},...rows.map(x=>$("div",{style:"display:flex;gap:10px;align-items:baseline"},
     ...(x.cat!=null?[$("b",{style:"flex:none;width:2.8em",textContent:x.cat})]:[]),
     $("div",{style:"display:flex;flex-wrap:wrap;gap:0 14px;min-width:0"},...x.map(n=>$("span",{style:"white-space:nowrap",textContent:n}))))));
 }
-/* 名前のおおよその幅（全角は2、半角は1.2） */
-const tmLen=t=>[...t].reduce((n,ch)=>n+(ch.charCodeAt(0)<256?1.2:2),0)||2;
 function tmView(v){
   const box=$("div");
   v.append(pdfButton(()=>pdfName("トレーニングマッチ"),async()=>[tmPage()],"要項とスケジュールをPDFで保存（A4 1枚）"),box);
@@ -1293,8 +1294,8 @@ function tmView(v){
     const small=t=>$("span",{style:"font-size:11px;color:#555",textContent:t});
     const name=(m,t)=>tmOne("b",m?tmName(t)||"－":"");
     /* 左のチーム VS 右のチーム を1行で */
-    /* 2面は幅が狭いので、長い名前のほうに広く配分して文字が小さくなりすぎないようにする */
-    const pair=(m,a,b)=>$("div",{style:"align-self:stretch;display:grid;align-items:center;grid-template-columns:"+(c===1?"minmax(0,1fr) 1.9em minmax(0,1fr)":`minmax(0,${tmLen(tmName(a))}fr) 1.3em minmax(0,${tmLen(tmName(b))}fr)`)},name(m,a),small(m?"VS":""),name(m,b));
+    /* VS がいつも中央に来るように、左右は同じ幅にする */
+    const pair=(m,a,b)=>$("div",{style:"align-self:stretch;display:grid;align-items:center;grid-template-columns:"+"minmax(0,1fr) "+(c===1?"1.9em":"1.3em")+" minmax(0,1fr)"},name(m,a),small(m?"VS":""),name(m,b));
     const grid=$("div",{style:"border-top:1px solid #888;border-left:1px solid #888"},
       $("div",{style:cols+"background:#eee;font-weight:700;font-size:12px"},cell("padding:4px 0",$("span",{textContent:"開始"})),
         ...(c===1?[cell("padding:4px 0",$("span",{textContent:"対戦カード"})),...(ump?[cell("padding:4px 0",$("span",{textContent:"審判"}))]:[])]
